@@ -86,15 +86,32 @@ MTLSTATUS mtl_hash_sha2(uint8_t * out, const uint8_t * in, size_t in_len, size_t
 
 
 /*****************************************************************
-* cSHAKE Hash Function - Based on OpenSSL EVP API.
-* Automatically uses cSHAKE128 or cSHAKE256 based on hash_len. 
-* Uses fixed customization strings for leaf and internal nodes from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00. 
-* NOTE: cSHAKE not yet supported by OpenSSL stable versions. For now, we use SHAKE as a placeholder. 
+* cSHAKE128/256 hash function (NIST SP 800-185) with N = "" and the
+* caller-supplied customization string S.  Uses cSHAKE128 for a 16-byte
+* output and cSHAKE256 for 24/32-byte output; with custom = "" it is
+* plain SHAKE.
+* Draft-kaizer-dnsop-ml-dsa-mtl-dnssec-05 section 5.2 uses S = "MTLLEAF"
+* for leaf nodes and S = "MTLINT" for internal nodes; mtl_node_set_hash_leaf()
+* and mtl_node_set_hash_int() call this function with those strings for
+* MTL_HASH_SHAKE.
 ******************************************************************
  * @param out:     output hash buffer
  * @param in:      Input buffer
  * @param in_len:  Size of the input buffer
- * @param hash_len: Desired output size. Also interpreted as security parameter
+ * @param out_len: Desired output size. Also interpreted as security parameter
+ * @param custom:  customization string S (NULL-terminated)
+ * @return MTL_OK on success
+ */
+MTLSTATUS mtl_hash_cshake(uint8_t * out, const uint8_t * in, size_t in_len, size_t out_len, const char *custom);
+
+/*****************************************************************
+* Plain SHAKE128/256 hash function, retained for the original API and
+* test vectors.  OpenSSL's EVP_shake128/256 are used.
+******************************************************************
+ * @param out:     output hash buffer
+ * @param in:      Input buffer
+ * @param in_len:  Size of the input buffer
+ * @param out_len: Desired output size. Also interpreted as security parameter
  * @return MTL_OK on success
  */
 MTLSTATUS mtl_hash_shake(uint8_t * out, const uint8_t * in, size_t in_len, size_t out_len);
