@@ -40,6 +40,7 @@
 
 // Prototypes for testing functions
 uint8_t mtltest_hash_sha2(void);
+uint8_t mtltest_hash_cshake(void);
 uint8_t mtltest_hash_shake(void);
 uint8_t mtltest_node_set_hash_leaf(void);
 uint8_t mtltest_node_set_hash_leaf_sha2(void);
@@ -54,6 +55,8 @@ uint8_t mtltest_mtl_hash(void)
 
 	RUN_TEST(mtltest_hash_sha2,
 		 "Verify the SHA2 implementation for tree hashing");
+	RUN_TEST(mtltest_hash_cshake,
+		 "Verify the cSHAKE implementation for tree hashing");
 	RUN_TEST(mtltest_hash_shake,
 		 "Verify the SHAKE implementation for tree hashing");
 	RUN_TEST(mtltest_node_set_hash_leaf,
@@ -118,7 +121,92 @@ uint8_t mtltest_hash_sha2(void)
 }
 
 /**
- * Verify the mtl_hash_shake hashing function
+ * Verify the mtl_hash_cshake hashing function against known cSHAKE128/256
+ * values (NIST SP 800-185 sample and draft-05 section 5.2 customization
+ * strings), including an empty customization string and a multi-block
+ * bytepad prefix.
+ */
+uint8_t mtltest_hash_cshake(void)
+{
+	uint8_t hash[EVP_MAX_MD_SIZE];
+	uint8_t fixed64[] = {
+		0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
+		0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
+		0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+		0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x1f,
+		0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27,
+		0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x2e, 0x2f,
+		0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37,
+		0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f
+	};
+	uint8_t nist_input[] = {0x00, 0x01, 0x02, 0x03};
+	uint8_t mtlleaf_expected[] = {
+		0x4f, 0x50, 0x9a, 0x96, 0xf6, 0xee, 0xa3, 0x0e,
+		0x28, 0xde, 0x4c, 0x22, 0x71, 0xcd, 0xf6, 0xac
+	};
+	uint8_t mtlint_expected[] = {
+		0x4b, 0x7a, 0xaf, 0xc1, 0x82, 0x08, 0x83, 0x39,
+		0x5b, 0x59, 0x16, 0xd2, 0x8f, 0xad, 0xec, 0xc8
+	};
+	uint8_t emailsig128_expected[] = {
+		0xc1, 0xc3, 0x69, 0x25, 0xb6, 0x40, 0x9a, 0x04,
+		0xf1, 0xb5, 0x04, 0xfc, 0xbc, 0xa9, 0xd8, 0x2b
+	};
+	uint8_t emailsig256_expected[] = {
+		0xd0, 0x08, 0x82, 0x8e, 0x2b, 0x80, 0xac, 0x9d,
+		0x22, 0x18, 0xff, 0xee, 0x1d, 0x07, 0x0c, 0x48,
+		0xb8, 0xe4, 0xc8, 0x7b, 0xff, 0x32, 0xc9, 0x69,
+		0x9d, 0x5b, 0x68, 0x96, 0xee, 0xe0, 0xed, 0xd1
+	};
+	uint8_t long_custom[201];
+	uint8_t long_expected[16] = {
+		0x01, 0xb3, 0x76, 0xb3, 0xef, 0x1c, 0x0d, 0xa7,
+		0x7f, 0x60, 0xf7, 0x52, 0x6a, 0xdb, 0x35, 0x2c
+	};
+
+	// cSHAKE128, "MTLLEAF", 64-byte input, 16-byte output
+	assert(mtl_hash_cshake(hash, fixed64, 64, 16, "MTLLEAF") == MTL_OK);
+	assert(memcmp(hash, mtlleaf_expected, 16) == 0);
+
+	// cSHAKE128, "MTLINT", 64-byte input, 16-byte output
+	assert(mtl_hash_cshake(hash, fixed64, 64, 16, "MTLINT") == MTL_OK);
+	assert(memcmp(hash, mtlint_expected, 16) == 0);
+
+	// cSHAKE128 NIST sample first 16 bytes: cSHAKE128(00010203, *, "", "Email Signature")
+	assert(mtl_hash_cshake(hash, nist_input, 4, 16, "Email Signature") == MTL_OK);
+	assert(memcmp(hash, emailsig128_expected, 16) == 0);
+
+	// cSHAKE256 NIST sample: cSHAKE256(00010203, 256, "", "Email Signature")
+	memset(hash, 0, sizeof(hash));
+	assert(mtl_hash_cshake(hash, nist_input, 4, 32, "Email Signature") == MTL_OK);
+	assert(memcmp(hash, emailsig256_expected, 32) == 0);
+
+	// Multi-block bytepad: 200-byte customization string (prefix > rate block)
+	memset(long_custom, 'A', 200);
+	long_custom[200] = '\0';
+	assert(mtl_hash_cshake(hash, (uint8_t *)"abc", 3, 16, (char *)long_custom) == MTL_OK);
+	assert(memcmp(hash, long_expected, 16) == 0);
+
+	// Empty customization string is plain SHAKE (SP 800-185 section 3.3)
+	memset(hash, 0, sizeof(hash));
+	assert(mtl_hash_cshake(hash, fixed64, 64, 16, "") == MTL_OK);
+	{
+		uint8_t shake_out[16];
+		assert(mtl_hash_shake(shake_out, fixed64, 64, 16) == MTL_OK);
+		assert(memcmp(hash, shake_out, 16) == 0);
+	}
+
+	// NULL and bad parameter handling
+	assert(mtl_hash_cshake(NULL, fixed64, 64, 16, "MTLLEAF") == MTL_NULL_PTR);
+	assert(mtl_hash_cshake(hash, NULL, 64, 16, "MTLLEAF") == MTL_NULL_PTR);
+	assert(mtl_hash_cshake(hash, fixed64, 64, 16, NULL) == MTL_NULL_PTR);
+	assert(mtl_hash_cshake(hash, fixed64, 64, 12, "MTLLEAF") == MTL_BAD_PARAM);
+
+	return 0;
+}
+
+/**
+ * Verify the mtl_hash_shake hashing function (plain SHAKE API)
  */
 uint8_t mtltest_hash_shake(void)
 {
@@ -126,7 +214,8 @@ uint8_t mtltest_hash_shake(void)
 	uint8_t data_len = 12;
 	uint8_t hash[EVP_MAX_MD_SIZE];
 	uint32_t hash_len = 0;
-	// Temporarily using SHAKE outputs; update when cSHAKE support implemented
+	// Plain SHAKE outputs for the retained mtl_hash_shake() API;
+	// MTL_HASH_SHAKE tree hashing uses cSHAKE with MTLLEAF/MTLINT
 	uint8_t output_shake128[] = {
 		0x50, 0xd9, 0xcc, 0xcf, 0x84, 0x1a, 0x65, 0x95, 
 		0xee, 0xc0, 0xb2, 0x46, 0x06, 0xd9, 0x7c, 0x02, 

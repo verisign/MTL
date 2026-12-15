@@ -126,40 +126,234 @@ MTLSTATUS mtl_hash_sha2(uint8_t * out, const uint8_t * in, size_t in_len, size_t
 
 
 /*****************************************************************
-* cSHAKE Hash Function - Based on OpenSSL EVP API.
-* Automatically uses cSHAKE128 or cSHAKE256 based on hash_len. 
-* Uses fixed customization strings for leaf and internal nodes from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.2
-* NOTE: cSHAKE not yet supported by OpenSSL stable versions. For now, we use SHAKE as a placeholder. 
-******************************************************************
- * @param out:     output hash buffer
- * @param in:      Input buffer
- * @param in_len:  Size of the input buffer
- * @param hash_len: Desired output size. Also interpreted as security parameter
- * @return MTL_OK on success
- */
+* Keccak-f[1600] and cSHAKE128/256 - implemented from NIST SP 800-185.
+*
+* cSHAKE is called with the empty function-name string N and a caller
+* supplied customization string S.  Draft-kaizer-dnsop-ml-dsa-mtl-dnssec-05
+* section 5.2 uses S = "MTLLEAF" for leaf nodes and S = "MTLINT" for
+* internal nodes.  OpenSSL stable versions do not expose cSHAKE, so the
+* sponge is implemented here.
+******************************************************************/
+
+static const uint64_t mtl_keccak_rc[24] = {
+	0x0000000000000001ULL, 0x0000000000008082ULL, 0x800000000000808aULL, 0x8000000080008000ULL,
+	0x000000000000808bULL, 0x0000000080000001ULL, 0x8000000080008081ULL, 0x8000000000008009ULL,
+	0x000000000000008aULL, 0x0000000000000088ULL, 0x0000000080008009ULL, 0x000000008000000aULL,
+	0x000000008000808bULL, 0x800000000000008bULL, 0x8000000000008089ULL, 0x8000000000008003ULL,
+	0x8000000000008002ULL, 0x8000000000000080ULL, 0x000000000000800aULL, 0x800000008000000aULL,
+	0x8000000080008081ULL, 0x8000000000008080ULL, 0x0000000080000001ULL, 0x8000000080008008ULL };
+static const int mtl_keccak_rot[5][5] = {
+	{0, 36, 3, 41, 18}, {1, 44, 10, 45, 2}, {62, 6, 43, 15, 61},
+	{28, 55, 25, 21, 56}, {27, 20, 39, 8, 14} };
+
+static uint64_t mtl_rol64(uint64_t x, int n) {
+	n &= 63;
+	return n ? ((x << n) | (x >> (64 - n))) : x;
+}
+
+static void mtl_keccakf(uint64_t a[25]) {
+	int rnd, x, y;
+	for (rnd = 0; rnd < 24; rnd++) {
+		uint64_t c[5], d[5], b[25];
+		for (x = 0; x < 5; x++)
+			c[x] = a[x] ^ a[x+5] ^ a[x+10] ^ a[x+15] ^ a[x+20];
+		for (x = 0; x < 5; x++)
+			d[x] = c[(x+4)%5] ^ mtl_rol64(c[(x+1)%5], 1);
+		for (x = 0; x < 5; x++)
+			for (y = 0; y < 5; y++)
+				a[x+5*y] ^= d[x];
+		for (x = 0; x < 5; x++)
+			for (y = 0; y < 5; y++)
+				b[y + 5*((2*x + 3*y) % 5)] = mtl_rol64(a[x+5*y], mtl_keccak_rot[x][y]);
+		for (x = 0; x < 5; x++)
+			for (y = 0; y < 5; y++)
+				a[x+5*y] = b[x+5*y] ^ ((~b[(x+1)%5 + 5*y]) & b[(x+2)%5 + 5*y]);
+		a[0] ^= mtl_keccak_rc[rnd];
+	}
+}
+
+static void mtl_keccak_block(uint64_t st[25], const uint8_t *blk, size_t rate) {
+	size_t i;
+	for (i = 0; i < rate / 8; i++) {
+		uint64_t v = 0;
+		int j;
+		for (j = 0; j < 8; j++)
+			v |= ((uint64_t)blk[8*i + j]) << (8*j);
+		st[i] ^= v;
+	}
+	mtl_keccakf(st);
+}
+
+/* left_encode() from NIST SP 800-185: 1-byte length followed by the
+ * big-endian value, with the minimum number of value bytes. */
+static size_t mtl_left_encode(uint8_t *out, uint64_t x) {
+	uint8_t buf[8];
+	size_t n = 0, i;
+	do { buf[n++] = (uint8_t)(x & 0xff); x >>= 8; } while (x);
+	out[0] = (uint8_t)n;
+	for (i = 0; i < n; i++)
+		out[1+i] = buf[n-1-i];
+	return n + 1;
+}
+
+/* Absorb bytes into the sponge state.  block[] always holds the current
+ * partial block and is zeroed after each permutation so that unused
+ * bytes are zero when the block is padded. */
+static void mtl_cshake_absorb(uint64_t st[25], uint8_t block[], size_t *fill,
+			      size_t rate, const uint8_t *data, size_t len) {
+	while (len > 0) {
+		size_t take = rate - *fill;
+		if (take > len)
+			take = len;
+		memcpy(block + *fill, data, take);
+		*fill += take;
+		data += take;
+		len -= take;
+		if (*fill == rate) {
+			mtl_keccak_block(st, block, rate);
+			memset(block, 0, rate);
+			*fill = 0;
+		}
+	}
+}
+
+/* pad10*1 with the domain separation suffix: 0x04 for cSHAKE, 0x1F for
+ * SHAKE (when N and S are both empty). */
+static void mtl_cshake_final(uint64_t st[25], uint8_t block[], size_t fill,
+			     size_t rate, uint8_t suffix) {
+	block[fill] ^= suffix;
+	block[rate - 1] ^= 0x80;
+	mtl_keccak_block(st, block, rate);
+}
+
+static void mtl_cshake_squeeze(uint64_t st[25], uint8_t *out, size_t out_len, size_t rate) {
+	size_t off = 0;
+	while (off < out_len) {
+		size_t take = out_len - off;
+		size_t i;
+		if (take > rate)
+			take = rate;
+		for (i = 0; i < take; i++)
+			out[off + i] = (uint8_t)((st[i/8] >> (8*(i%8))) & 0xff);
+		off += take;
+		if (off < out_len)
+			mtl_keccakf(st);
+	}
+}
+
+/* cSHAKE128 for 16-byte output and cSHAKE256 for 24/32-byte output,
+ * N = "" and S = custom.  With S = "" this is plain SHAKE (SP 800-185
+ * section 3.3).  bytepad() of the prefix may span several rate blocks. */
+static MTLSTATUS mtl_cshake(uint8_t *out, size_t out_len, const uint8_t *in,
+			    size_t in_len, const char *custom) {
+	size_t rate = (out_len == 16) ? 168 : 136;
+	size_t slen = strlen(custom);
+	uint64_t st[25];
+	uint8_t block[168];
+	uint8_t enc[24];
+	size_t fill = 0, enclen;
+
+	memset(st, 0, sizeof(st));
+	memset(block, 0, sizeof(block));
+
+	if (slen == 0) {
+		/* N = "" and S = "": cSHAKE(X, L, "", "") = SHAKE(X, L) */
+		mtl_cshake_absorb(st, block, &fill, rate, in, in_len);
+		mtl_cshake_final(st, block, fill, rate, 0x1F);
+		mtl_cshake_squeeze(st, out, out_len, rate);
+		return MTL_OK;
+	}
+	if (slen > (size_t)(UINT64_MAX / 8)) {
+		LOG_ERROR("Invalid customization string");
+		return MTL_BAD_PARAM;
+	}
+
+	/* bytepad(encode_string(N) || encode_string(S), rate)
+	 * = left_encode(rate) || 01 00 || left_encode(len(S)*8) || S || zeros */
+	enclen = mtl_left_encode(enc, (uint64_t)rate);
+	mtl_cshake_absorb(st, block, &fill, rate, enc, enclen);
+	enc[0] = 0x01;
+	enc[1] = 0x00;
+	mtl_cshake_absorb(st, block, &fill, rate, enc, 2);
+	enclen = mtl_left_encode(enc, (uint64_t)slen * 8);
+	mtl_cshake_absorb(st, block, &fill, rate, enc, enclen);
+	mtl_cshake_absorb(st, block, &fill, rate, (const uint8_t *)custom, slen);
+	/* Zero-pad the prefix to a multiple of rate.  block[] is already
+	 * zero beyond fill; if fill == 0 the prefix ended on a block
+	 * boundary and bytepad adds nothing. */
+	if (fill > 0) {
+		mtl_keccak_block(st, block, rate);
+		memset(block, 0, rate);
+		fill = 0;
+	}
+
+	mtl_cshake_absorb(st, block, &fill, rate, in, in_len);
+	mtl_cshake_final(st, block, fill, rate, 0x04);
+	mtl_cshake_squeeze(st, out, out_len, rate);
+	return MTL_OK;
+}
+
+/*****************************************************************
+* cSHAKE128/256 hash function.
+* Uses cSHAKE128 for a 16-byte output and cSHAKE256 for 24/32-byte
+* output, with N = "" and the customization string S = custom.  With
+* custom = "" it returns plain SHAKE.
+*
+* @param out:     output hash buffer
+* @param in:      Input buffer
+* @param in_len:  Size of the input buffer
+* @param out_len: Desired output size. Also interpreted as security parameter
+* @param custom:  customization string S (NULL-terminated)
+* @return MTL_OK on success
+*/
+MTLSTATUS mtl_hash_cshake(uint8_t * out, const uint8_t * in, size_t in_len, size_t out_len, const char *custom)
+{
+	if ((out == NULL) || (in == NULL) || (in_len == 0) || (out_len == 0) || (custom == NULL)) {
+		return MTL_NULL_PTR;
+	}
+	if ((out_len != 16) && (out_len != 24) && (out_len != 32)) {
+		LOG_ERROR("Invalid security parameter");
+		return MTL_BAD_PARAM;
+	}
+	return mtl_cshake(out, out_len, in, in_len, custom);
+}
+
+/*****************************************************************
+* Plain SHAKE128/256 hash function, retained for the original API and
+* test vectors.  MTL_HASH_SHAKE in the node hashing functions uses
+* mtl_hash_cshake() with the draft customization strings.
+*
+* @param out:     output hash buffer
+* @param in:      Input buffer
+* @param in_len:  Size of the input buffer
+* @param out_len: Desired output size. Also interpreted as security parameter
+* @return MTL_OK on success
+*/
 MTLSTATUS mtl_hash_shake(uint8_t * out, const uint8_t * in, size_t in_len, size_t out_len)
 {
-	EVP_MD *hash_func = NULL;
+	const EVP_MD *hash_func = NULL;
 	EVP_MD_CTX *mdctx = NULL;
 
 	if ((out == NULL) || (in == NULL) || (in_len == 0) || (out_len == 0)) {
 		return MTL_NULL_PTR;
 	}
-
 	// Create the SHAKE instantiation
 	switch(out_len) {
 		case 16:
-			hash_func = (EVP_MD *) EVP_shake128();
+			hash_func = EVP_shake128();
 			break;
 		case 24:
 		case 32:
-			hash_func = (EVP_MD *) EVP_shake256();
+			hash_func = EVP_shake256();
 			break;
 		default:
 			LOG_ERROR("Invalid security parameter");
 			return MTL_BAD_PARAM;
 	}
 	mdctx = EVP_MD_CTX_new();
+	if (mdctx == NULL) {
+		return MTL_ERROR;
+	}
 
 	// Initalize the digest
 	if (1 != EVP_DigestInit_ex(mdctx, hash_func, NULL)) {
@@ -175,6 +369,7 @@ MTLSTATUS mtl_hash_shake(uint8_t * out, const uint8_t * in, size_t in_len, size_
 	}
 	// Finalize the digest
 	if (1 != EVP_DigestFinalXOF(mdctx, out, out_len)) {
+		EVP_MD_CTX_free(mdctx);
 		LOG_ERROR("Unable to compute digest");
 		return MTL_ERROR;
 	}
@@ -250,7 +445,7 @@ MTLSTATUS mtl_node_set_hash_leaf(
 		result = mtl_hash_sha2(hash_out, buffer, buffer_len, hash_len);
 		break;
 	case MTL_HASH_SHAKE:
-		result = mtl_hash_shake(hash_out, buffer, buffer_len, hash_len);
+		result = mtl_hash_cshake(hash_out, buffer, buffer_len, hash_len, "MTLLEAF");
 		break;
 	default:
 		LOG_ERROR("Invalid hashing algorithm");
@@ -377,7 +572,7 @@ MTLSTATUS mtl_node_set_hash_int(
 		result = mtl_hash_sha2(hash_out, buffer, buffer_len, hash_len);
 		break;
 	case MTL_HASH_SHAKE:
-		result = mtl_hash_shake(hash_out, buffer, buffer_len, hash_len);
+		result = mtl_hash_cshake(hash_out, buffer, buffer_len, hash_len, "MTLINT");
 		break;
 	default:
 		LOG_ERROR("Invalid hashing algorithm");
