@@ -47,10 +47,12 @@ WORKDIR /usr/local/app
 COPY examples/ /usr/local/app/examples
 COPY src/ /usr/local/app/src
 COPY test/ /usr/local/app/test
+COPY provider/ /usr/local/app/provider
 COPY *.* /usr/local/app/
 
 RUN autoreconf --install && \
     ./configure --libdir=/usr/local/lib64 && \
+    make clean && \
     make && \
     make install
 

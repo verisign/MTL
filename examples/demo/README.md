@@ -39,7 +39,10 @@ To run JupyterLab using Visual Studio Code, ctrl + click the link in the termina
 |   ├── 2-verify_a_fullsig.ipynb                 # jupyter notebook that performs full signature verification
 │   ├── 3-incremental_signing.ipynb              # jupyter notebook that performs incremental signing
 |   ├── 4-query_with_sigtag.ipynb                # jupyter notebook that uses the SigTag EDNS(0) option
-|   ├── 5-sigtag_deduplication.ipynb             # jupyter notebook that demonstrates deduplication enabled by SigTag
+|   ├── 5-deduplication.ipynb                    # jupyter notebook that demonstrates deduplication
 |   |
 |   └── README.md
 ```
+
+### Configuring Path
+The `signer.py` Python script uses the OS dynamic linker to locate `libcrypto.so.4`. This method works on Linux-based operating systems such as Debian, Ubuntu, and RHEL. If automatic detection fails, the script falls back to searching for `libcrypto.so.4` at a hardcoded location. If you encounter issues locating `libcrypto.so.4`, replace the hardcoded path on line 21 of `signer.py` with the actual path to the library on your system. 

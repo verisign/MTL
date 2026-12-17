@@ -79,6 +79,34 @@ MTLLIB_STATUS mtllib_util_setup_sig_scheme(MTL_CRYPTO_LIBRARY lib,
                                            uint8_t pub_key);
 
 /**
+ * Function that routes to crypto library to use for verify.
+ * @param ctx       MTL Library Context to use
+ * @param sig       Byte array containing signature
+ * @param sig_len   Length of signature array
+ * @param msg       Byte array containing message
+ * @param msg_len   Length of message
+ */
+MTLLIB_STATUS mtllib_util_verify(MTLLIB_CTX *ctx, 
+                                uint8_t *sig, 
+                                size_t sig_len, 
+                                const uint8_t *msg, 
+                                size_t msg_len);
+
+/**
+ * Function that routes to crypto library to use for sign.
+ * @param ctx       MTL Library Context to use
+ * @param sig       Byte array containing signature
+ * @param sig_len   Length of signature array
+ * @param msg       Byte array containing message
+ * @param msg_len   Length of message
+ */
+MTLLIB_STATUS mtllib_util_sign(MTLLIB_CTX *ctx, 
+                                uint8_t *sig, 
+                                size_t *sig_len, 
+                                const uint8_t *msg, 
+                                size_t msg_len);                           
+
+/**
  * MTL Library Read Bytes with Length from Buffer
  * @param buffer     Buffer to read from (and advance pointer)
  * @param buffer_len Current length of the buffer (updates after read)

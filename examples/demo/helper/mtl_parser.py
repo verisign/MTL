@@ -5,23 +5,6 @@ import pandas as pd
 from helper.utils import make_html
 
 
-## ------------------------ SID ----------------------- ##
-def parse_mtl_type(fullsig: str, n: int) -> bytes:
-    """
-    To parse the full signature to obtain the MTL Type. 
-    Parameters:
-    -----------
-    fullsig: full signature in bytes
-    n      : security parameter
-    """
-    # Signature format: 1 byte
-    return fullsig[:1]
-
-    
-    return sig_format
-## ------------------------------------------------------##
-
-
 ## ---------------- Authentication Path ---------------- ##
 @dataclass
 class AuthPath:
@@ -54,25 +37,25 @@ class AuthPath:
         self.siblings_withindex = self.authpath_siblings_withindex(temp_sibling_indexes)
 
     def authpath_get_flag(self, fullsig: bytes, n: int) -> bytes:
-        return fullsig[1:3]
+        return fullsig[0:2]
 
     def authpath_get_sid(self, fullsig: bytes, n: int) -> bytes:
-        return fullsig[3:2*n+3]
+        return fullsig[2:2*n+2]
 
     def authpath_get_randomizer(self, fullsig: bytes, n: int) -> bytes:
-        return fullsig[2*n+3:3*n+3]    
+        return fullsig[2*n+2:3*n+2]    
 
     def authpath_get_leaf_index(self, fullsig: bytes, n: int) -> bytes:
-        return fullsig[3*n+3:3*n+11]  
+        return fullsig[3*n+2:3*n+10]  
 
     def authpath_get_left_index(self, fullsig: bytes, n: int) -> bytes:
-        return fullsig[3*n+11:3*n+19]  
+        return fullsig[3*n+10:3*n+18]  
 
     def authpath_get_right_index(self, fullsig: bytes, n: int) -> bytes:
-        return fullsig[3*n+19:3*n+27]                
+        return fullsig[3*n+18:3*n+26]                
     
     def authpath_get_sibling_cnt(self, fullsig: bytes, n: int) -> bytes:
-        cnt_bytes = fullsig[(n*3+27):(n*3+29)]
+        cnt_bytes = fullsig[(n*3+26):(n*3+28)]
         return int(cnt_bytes.hex(), 16)
 
     
@@ -90,9 +73,9 @@ class AuthPath:
     
         # Each node hash is n-byte long
         if siblings_cnt == 0:
-            return [], n * 3 + 29
-        end_sibling_index = siblings_cnt * n + (n * 3 + 29)
-        siblings = get_siblings(fullsig[(n*3+29):end_sibling_index], n)
+            return [], n * 3 + 28
+        end_sibling_index = siblings_cnt * n + (n * 3 + 28)
+        siblings = get_siblings(fullsig[(n*3+28):end_sibling_index], n)
         return siblings, end_sibling_index
 
     

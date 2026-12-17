@@ -1,9 +1,8 @@
 # MTL
-MTL Reference Library Implementation based on [draft-kaizer-dnsop-ml-dsa-mtl-dnssec-03](https://datatracker.ietf.org/doc/draft-kaizer-dnsop-ml-dsa-mtl-dnssec/)
+MTL Reference Library Implementation based on [draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07](https://datatracker.ietf.org/doc/draft-kaizer-dnsop-ml-dsa-mtl-dnssec/)
 
 ## Dependencies
-* libcrypto from openssl version 3.1.0 or newer (or substitute crypto operations to replace the spx_funcs.c functions)
-* liboqs version 0.16.0 or newer (for the examples).  To include the liboqs library as a statically linked library change the -loqs to -l:_path_/liboqs.a in the examples/Makefile.am. 
+* libcrypto from openssl version 4.0.0 or newer (or substitute crypto operations to replace the spx_funcs.c functions)
 * Applications using the MTL Reference Library should also link with the C math library (-lm)
 
 ## Configuring the build environment
@@ -40,26 +39,13 @@ Usage: mtlkeygen filename algorithm_str
                     See the list of supported algorithm strings below
 
     EXAMPLE USAGE
-      mtlkeygen my_key SLH-DSA-SHAKE-128s-MTL-SHAKE-128
+      mtlkeygen my_key MTL-ML-DSA-44
 
     SUPPORTED ALGORITHMS
-      SLH-DSA-SHAKE-128s-MTL-SHAKE-128
-      SLH-DSA-SHAKE-128f-MTL-SHAKE-128
-      SLH-DSA-SHAKE-192s-MTL-SHAKE-192
-      SLH-DSA-SHAKE-192f-MTL-SHAKE-192
-      SLH-DSA-SHAKE-256s-MTL-SHAKE-256
-      SLH-DSA-SHAKE-256f-MTL-SHAKE-256
-      SLH-DSA-SHA2-128s-MTL-SHA2-128
-      SLH-DSA-SHA2-128f-MTL-SHA2-128
-      SLH-DSA-SHA2-192s-MTL-SHA2-192
-      SLH-DSA-SHA2-192f-MTL-SHA2-192
-      SLH-DSA-SHA2-256s-MTL-SHA2-256
-      SLH-DSA-SHA2-256f-MTL-SHA2-256
-      ML-DSA-44-MTL-SHAKE-128
-      ML-DSA-65-MTL-SHAKE-192
-      ML-DSA-87-MTL-SHAKE-256
-      Falcon-padded-512-MTL-SHAKE-128
-      Falcon-padded-1024-MTL-SHAKE-256
+      MTL-ML-DSA-44
+      MTL-ML-DSA-65
+      MTL-ML-DSA-87
+      MTL-SLH-DSA-SHAKE-128s
 ```
 
 ### MTLSIGN
@@ -102,26 +88,13 @@ Usage: mtlverify [options] algorithm_str key_file message_file signature_file [l
       ladder_file    (Optional) holds the signed ladder on the message. Required if signature_file contains a condensed signature
 
     EXAMPLE USAGE
-      mtlverify ML-DSA-44-MTL-SHAKE-128 keyfile.pub message.txt message.condensed_sig keyfile.ladder
+      mtlverify MTL-ML-DSA-44 keyfile.pub message.txt message.condensed_sig keyfile.ladder
 
     SUPPORTED ALGORITHMS
-      SLH-DSA-SHAKE-128s-MTL-SHAKE-128
-      SLH-DSA-SHAKE-128f-MTL-SHAKE-128
-      SLH-DSA-SHAKE-192s-MTL-SHAKE-192
-      SLH-DSA-SHAKE-192f-MTL-SHAKE-192
-      SLH-DSA-SHAKE-256s-MTL-SHAKE-256
-      SLH-DSA-SHAKE-256f-MTL-SHAKE-256
-      SLH-DSA-SHA2-128s-MTL-SHA2-128
-      SLH-DSA-SHA2-128f-MTL-SHA2-128
-      SLH-DSA-SHA2-192s-MTL-SHA2-192
-      SLH-DSA-SHA2-192f-MTL-SHA2-192
-      SLH-DSA-SHA2-256s-MTL-SHA2-256
-      SLH-DSA-SHA2-256f-MTL-SHA2-256
-      ML-DSA-44-MTL-SHAKE-128
-      ML-DSA-65-MTL-SHAKE-192
-      ML-DSA-87-MTL-SHAKE-256
-      Falcon-padded-512-MTL-SHAKE-128
-      Falcon-padded-1024-MTL-SHAKE-256
+      MTL-ML-DSA-44
+      MTL-ML-DSA-65
+      MTL-ML-DSA-87
+      MTL-SLH-DSA-SHAKE-128s
 
 ```
 
@@ -142,6 +115,11 @@ MTL mode is described in more detail in this paper co-authored by Verisign resea
  
 Verisign has announced public, royalty-free licenses to certain intellectual property related to MTL mode in furtherance of IETF standardization which helps support the security, stability and resiliency of the Domain Name System (DNS) and the internet. For more information about the licenses, see the following IETF IPR declarations or updates thereto:
 
+* https://datatracker.ietf.org/ipr/7693/
+* https://datatracker.ietf.org/ipr/7692/
+* https://datatracker.ietf.org/ipr/7691/
+* https://datatracker.ietf.org/ipr/7690/
+* https://datatracker.ietf.org/ipr/7689/
 * https://datatracker.ietf.org/ipr/7392/
 * https://datatracker.ietf.org/ipr/7391/
 * https://datatracker.ietf.org/ipr/7390/

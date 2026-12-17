@@ -556,7 +556,6 @@ def print_data(title: str, hex_string: str, length_bytes: int, n: int = 16, prin
     # Lengths are in bytes
     def process_condsig(n: int):
         slices = [
-            {"tag": "MTL-Type", "length": 1, "style": "bold #d13642"},
             {"tag": "Flags", "length": 2, "style": "bold #787877"},
             {"tag": "SID", "length": 2*n, "style": "bold cadet_blue"},
             {"tag": "Randomizer", "length": n, "style": "bold #e6782d"},
@@ -564,7 +563,7 @@ def print_data(title: str, hex_string: str, length_bytes: int, n: int = 16, prin
             {"tag": "Target Rung Index", "length": 16, "style": "bold magenta"},
             {"tag": "Sibling Hash Count", "length": 2, "style": "bold bright_blue"},
         ]
-        sibling_count_start = 1 + 2 + 2*n + n + 8 + 16
+        sibling_count_start = 2 + 2*n + n + 8 + 16
         sibling_start_hex_idx = sibling_count_start * 2
         sibling_end_hex_idx = sibling_start_hex_idx + (2 * 2) # 2 bytes for Sibling Hash Count
         

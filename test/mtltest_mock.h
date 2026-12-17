@@ -36,7 +36,6 @@
 #include "mtl_hash.h"
 
 // Mock function prototypes
-H_MSG mtl_test_hash_msg;
 H_LEAF mtl_test_hash_leaf;
 H_INT mtl_test_hash_int;
 

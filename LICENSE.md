@@ -9,7 +9,6 @@ updates thereto:
 * https://datatracker.ietf.org/ipr/7691/
 * https://datatracker.ietf.org/ipr/7690/
 * https://datatracker.ietf.org/ipr/7689/
-
 * https://datatracker.ietf.org/ipr/7392/
 * https://datatracker.ietf.org/ipr/7391/
 * https://datatracker.ietf.org/ipr/7390/

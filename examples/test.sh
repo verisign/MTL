@@ -11,25 +11,10 @@ do
     head -c 10 /dev/urandom > "$TD/message$i.msg"
 done
 
-declare -a schemes=("SLH-DSA-SHAKE-128s-MTL-SHAKE-128"
-    "SLH-DSA-SHAKE-128f-MTL-SHAKE-128"
-    "SLH-DSA-SHAKE-192s-MTL-SHAKE-192"
-    "SLH-DSA-SHAKE-192f-MTL-SHAKE-192"
-    "SLH-DSA-SHAKE-256s-MTL-SHAKE-256"
-    "SLH-DSA-SHAKE-256f-MTL-SHAKE-256"
-    "SLH-DSA-SHA2-128s-MTL-SHA2-128"
-    "SLH-DSA-SHA2-128f-MTL-SHA2-128"
-    "SLH-DSA-SHA2-192s-MTL-SHA2-192"
-    "SLH-DSA-SHA2-192f-MTL-SHA2-192"
-    "SLH-DSA-SHA2-256s-MTL-SHA2-256"
-    "SLH-DSA-SHA2-256f-MTL-SHA2-256"
-    "ML-DSA-44-MTL-SHAKE-128"
-    "ML-DSA-65-MTL-SHAKE-192"
-    "ML-DSA-87-MTL-SHAKE-256"
-#    "Falcon-512-MTL-SHAKE-128"
-    "Falcon-padded-512-MTL-SHAKE-128"
-#    "Falcon-1024-MTL-SHAKE-256"
-    "Falcon-padded-1024-MTL-SHAKE-256"
+declare -a schemes=("MTL-SLH-DSA-SHAKE-128s"
+    "MTL-ML-DSA-44"
+    "MTL-ML-DSA-65"
+    "MTL-ML-DSA-87"
 )
 
 FL=$(find $TD/ -type f -name "*.msg" -print0 | xargs -0 printf "%s ")

@@ -32,6 +32,7 @@
 */
 #include <stdio.h>
 #include <stdlib.h>
+#include <openssl/crypto.h>
 #include "mtltest.h"
 
 #define TEST_MODULE(func) if(func() != 0) {printf("    ERROR: Module Test Failed, Exiting\n"); exit(1);}
@@ -63,5 +64,6 @@ int main(void)
 	
 
 	printf("MTL Test completed successfully!\n");
+	OPENSSL_cleanup();
 	return (0);
 }

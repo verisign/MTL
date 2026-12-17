@@ -40,13 +40,12 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <oqs/sig.h>
 #include "mtl.h"
 #include "mtllib_buffer.h"
 #include "mtllib_status.h"
 
 /** Context used for signing ladders 
- * Currently empty to align with draft-kaizer-dnsop-ml-dsa-mtl-dnssec-02
+ * Currently empty to align with draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07
  */
 #define MTL_SIGNING_CTX_STR_LEN 0
 #define MTL_SIGNING_CTX_STR ((const uint8_t *)"")
@@ -55,7 +54,6 @@ typedef enum MTL_HASH_ALGORITHM
 {
     HASH_NONE = 0,
     HASH_SHAKE = 1,
-    HASH_SHA2 = 2,
 } MTL_HASH_ALGORITHM;
 
 typedef enum MTL_RANDOMIZER
@@ -80,7 +78,18 @@ typedef struct MTL_ALGORITHM_PROPS
     MTL_RANDOMIZER randomize;
     MTL_CRYPTO_LIBRARY library;
     char *scheme_str;
+    size_t pk_len;
+    size_t sk_len;
+    size_t sig_len;
+    uint8_t sec_category;
 } MTL_ALGORITHM_PROPS;
+
+typedef struct MTL_SIG_SCHEME {
+    const char* method_name;
+    size_t length_public_key;
+    size_t length_secret_key;
+    size_t length_signature;
+} MTL_SIG_SCHEME;
 
 typedef struct MTLLIB_CTX
 {
@@ -89,7 +98,7 @@ typedef struct MTLLIB_CTX
     size_t public_key_len;
     uint8_t *secret_key;
     size_t secret_key_len;
-    OQS_SIG *signature;
+    MTL_SIG_SCHEME *signature;
     MTL_CTX *mtl;
 } MTLLIB_CTX;
 
@@ -300,7 +309,7 @@ MTLLIB_STATUS mtllib_verify(MTLLIB_CTX *ctx,
  * MTL Library verify a signature (full or condensed)
  * @param ctx           pointer to the MTL library key context
  * @param msg           msg to authenticate
- * @param ctx_str       context string with which to authenticate msg; MUST be null as per draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00
+ * @param ctx_str       context string with which to authenticate msg; MUST be null as per draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07
  * @param sig           pointer to the signature bytes
  * @param ladder        optional pointer to pre-verified ladder (for condensed signatures)
  * @param condensed_len optional pointer that will be filled in to the condensed length
@@ -358,9 +367,17 @@ MTLLIB_STATUS mtllib_sig_buffer_get_leaf_index(MTLLIB_BUFFER *buffer, uint16_t h
 /**
  * MTL Library get the length of the condensed signature from a signature buffer
  * @param buffer     pointer to the signed ladder bytes
- * @param buffer_len length of the signed ladder in bytes
  * @param hash_size  size of the hash for the specific algorithm
  * @return length in bytes of the condensed signature
  */
 size_t mtllib_sig_buffer_condensed_sig_len(MTLLIB_BUFFER *buffer, uint16_t hash_size);
+
+/**
+ * MTL Library get the length of the ladder in a signed ladder buffer
+ * @param buffer     pointer to the signed ladder bytes
+ * @param hash_size  size of the hash for the specific algorithm
+ * @return length in bytes of the condensed signature
+ */
+size_t mtllib_sig_buffer_get_ladder_length(MTLLIB_BUFFER *buffer, uint16_t hash_size);
+
 #endif

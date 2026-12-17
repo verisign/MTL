@@ -40,8 +40,10 @@
 #include "mtllib_schemes.h"
 #include "mtl_error.h"
 
-#include <oqs/sig.h>
 #include <openssl/rand.h>
+#include <openssl/core_names.h>
+#include <openssl/evp.h>
+#include <openssl/params.h>
 
 /**
  * MTL Library Get Algorithm Properties Utility
@@ -87,24 +89,43 @@ MTLLIB_STATUS mtllib_key_write_algorithms(FILE *fp)
     return MTLLIB_OK;
 }
 
-static MTLLIB_STATUS mtllib_util_setup_sig_scheme_liboqs(MTLLIB_CTX *mtllib_ctx,
+static MTLLIB_STATUS mtllib_util_setup_sig_scheme_openssl(MTLLIB_CTX *mtllib_ctx,
                                                          uint8_t *sk,
                                                          size_t sk_len,
                                                          uint8_t *pk,
                                                          size_t pk_len)
 {
+    // Create the new underlying singnature and allocate space for keys
+    MTL_ALGORITHM_PROPS *alg = NULL;
+    EVP_SIGNATURE *probe = NULL;
+
     if (mtllib_ctx == NULL || mtllib_ctx->algo_params == NULL || mtllib_ctx->algo_params->scheme_str == NULL)
     {
         return MTLLIB_NULL_PARAMS;
     }
 
-    // Create the new underlying singnature and allocate space for keys
-    mtllib_ctx->signature = OQS_SIG_new(mtllib_ctx->algo_params->scheme_str);
+    alg = mtllib_ctx->algo_params;
+    if ((alg->pk_len == 0) || (alg->sk_len == 0) || (alg->sig_len == 0) || 
+        ((probe = EVP_SIGNATURE_fetch(NULL, alg->scheme_str, NULL)) == NULL)) {
+        LOG_ERROR("Algorithm not available in OpenSSL")
+        return MTLLIB_UNSUPPORTED_FEATURE;
+    }
+    EVP_SIGNATURE_free(probe);
+
+    // Record the alg and sizes; allocate space for keys
+    mtllib_ctx->signature = calloc(1, sizeof(MTL_SIG_SCHEME));
     if (mtllib_ctx->signature == NULL)
     {
         LOG_ERROR("Unable to initalize keys");
         return MTLLIB_MEMORY_ERROR;
     }
+
+    // allocate from values set in schemes
+    mtllib_ctx->signature->method_name = alg->scheme_str;
+    mtllib_ctx->signature->length_public_key = alg->pk_len;
+    mtllib_ctx->signature->length_secret_key = alg->sk_len;
+    mtllib_ctx->signature->length_signature = alg->sig_len;
+
     mtllib_ctx->secret_key = calloc(1, mtllib_ctx->signature->length_secret_key);
     mtllib_ctx->public_key = calloc(1, mtllib_ctx->signature->length_public_key);
 
@@ -117,11 +138,22 @@ static MTLLIB_STATUS mtllib_util_setup_sig_scheme_liboqs(MTLLIB_CTX *mtllib_ctx,
     if ((sk == NULL) && (pk == NULL))
     {
         // Poplulate the public and secret keys
-        if (OQS_SIG_keypair(mtllib_ctx->signature, mtllib_ctx->public_key, mtllib_ctx->secret_key) != OQS_SUCCESS)
+        EVP_PKEY *pkey = EVP_PKEY_Q_keygen(NULL, NULL, alg->scheme_str);
+        size_t new_pk_len = mtllib_ctx->signature->length_public_key;
+        size_t new_sk_len = mtllib_ctx->signature->length_secret_key;
+
+        if ((pkey == NULL) || 
+            (EVP_PKEY_get_raw_public_key(pkey, mtllib_ctx->public_key, &new_pk_len) != 1) ||
+            (EVP_PKEY_get_raw_private_key(pkey, mtllib_ctx->secret_key, &new_sk_len) != 1) ||
+            (new_pk_len != mtllib_ctx->signature->length_public_key) ||
+            (new_sk_len != mtllib_ctx->signature->length_secret_key)) 
         {
-            LOG_ERROR("Unable generate keys");
+            EVP_PKEY_free(pkey);
+            LOG_ERROR("Unable to generate keys");
             return MTLLIB_MEMORY_ERROR;
         }
+
+        EVP_PKEY_free(pkey);
         mtllib_ctx->secret_key_len = mtllib_ctx->signature->length_secret_key;
         mtllib_ctx->public_key_len = mtllib_ctx->signature->length_public_key;
     }
@@ -196,15 +228,12 @@ MTLLIB_STATUS mtllib_util_setup_sig_scheme(MTL_CRYPTO_LIBRARY lib,
     // Allocate the underlying signature scheme
     switch (lib)
     {
-    case LIBOQS:
-        setup_status = mtllib_util_setup_sig_scheme_liboqs(mtllib_ctx, sk, sk_len, pk, pk_len);
+    case OPENSSL:
+        setup_status = mtllib_util_setup_sig_scheme_openssl(mtllib_ctx, sk, sk_len, pk, pk_len);
         if(setup_status != MTLLIB_OK) {
             return setup_status;
         }
         break;
-    case OPENSSL:
-        LOG_ERROR("Unsupported cryptography algorithm");
-        return MTLLIB_UNSUPPORTED_FEATURE;
     case NONE:
     default:
         return MTLLIB_BAD_ALGORITHM;
@@ -236,16 +265,8 @@ MTLLIB_STATUS mtllib_util_setup_sig_scheme(MTL_CRYPTO_LIBRARY lib,
     {
     case HASH_SHAKE:
         if (mtl_set_scheme_functions(mtllib_ctx->mtl, mtllib_ctx->algo_params->randomize,
-                                     mtl_node_set_hash_leaf_shake,
-                                     mtl_node_set_hash_int_shake) != MTL_OK)
-        {
-            return MTLLIB_NULL_PARAMS;
-        }
-        break;
-    case HASH_SHA2:
-        if (mtl_set_scheme_functions(mtllib_ctx->mtl, mtllib_ctx->algo_params->randomize,
-                                     mtl_node_set_hash_leaf_sha2,
-                                     mtl_node_set_hash_int_sha2) != MTL_OK)
+                                     mtl_node_set_hash_leaf_cshake,
+                                     mtl_node_set_hash_int_cshake) != MTL_OK)
         {
             return MTLLIB_NULL_PARAMS;
         }
@@ -376,3 +397,114 @@ MTLLIB_STATUS mtllib_util_buffer_write_bytes(uint8_t **buffer,
 
     return MTLLIB_OK;
 }
+
+static MTLLIB_STATUS mtllib_util_verify_openssl(MTLLIB_CTX *ctx, const uint8_t *sig, size_t sig_len, const uint8_t *msg, size_t msg_len) {
+    EVP_PKEY *pkey = NULL;
+    EVP_PKEY_CTX *pctx = NULL;
+    EVP_SIGNATURE *sig_alg = NULL;
+    OSSL_PARAM params[2] = {OSSL_PARAM_END, OSSL_PARAM_END};
+    MTLLIB_STATUS status = MTLLIB_BOGUS_CRYPTO;
+
+    if (MTL_SIGNING_CTX_STR_LEN > 0) {
+        params[0] = OSSL_PARAM_construct_octet_string(OSSL_SIGNATURE_PARAM_CONTEXT_STRING,
+                                                        (void *)MTL_SIGNING_CTX_STR, MTL_SIGNING_CTX_STR_LEN);
+    }
+
+    pkey = EVP_PKEY_new_raw_public_key_ex(NULL, ctx->signature->method_name, NULL, ctx->public_key, ctx->signature->length_public_key);
+
+    if ((pkey != NULL) &&
+        ((pctx = EVP_PKEY_CTX_new_from_pkey(NULL, pkey, NULL)) != NULL) &&
+        ((sig_alg = EVP_SIGNATURE_fetch(NULL, ctx->signature->method_name, NULL)) != NULL) && 
+        (EVP_PKEY_verify_message_init(pctx, sig_alg, params) == 1) &&
+        (EVP_PKEY_verify(pctx, sig, sig_len, msg, msg_len) == 1)) 
+    {
+        status = MTLLIB_OK;
+    }
+    EVP_SIGNATURE_free(sig_alg);
+    EVP_PKEY_CTX_free(pctx);
+    EVP_PKEY_free(pkey);
+    return status;
+}
+
+static MTLLIB_STATUS mtllib_util_sign_openssl(MTLLIB_CTX *ctx, uint8_t *sig, size_t *sig_len, const uint8_t *msg, size_t msg_len) {
+    EVP_PKEY *pkey = NULL;
+    EVP_PKEY_CTX *pctx = NULL;
+    EVP_SIGNATURE *sig_alg = NULL;
+    OSSL_PARAM params[2] = {OSSL_PARAM_END, OSSL_PARAM_END};
+    size_t out_len;
+    MTLLIB_STATUS status = MTLLIB_BOGUS_CRYPTO;
+
+    out_len = ctx->signature->length_signature;
+    if (MTL_SIGNING_CTX_STR_LEN > 0) {
+        params[0] = OSSL_PARAM_construct_octet_string(OSSL_SIGNATURE_PARAM_CONTEXT_STRING,
+                                                        (void *)MTL_SIGNING_CTX_STR, MTL_SIGNING_CTX_STR_LEN);
+    }
+    pkey = EVP_PKEY_new_raw_private_key_ex(NULL, ctx->signature->method_name, NULL, ctx->secret_key, ctx->signature->length_secret_key);
+
+    if ((pkey != NULL) &&
+        ((pctx = EVP_PKEY_CTX_new_from_pkey(NULL, pkey, NULL)) != NULL) &&
+        ((sig_alg = EVP_SIGNATURE_fetch(NULL, ctx->signature->method_name, NULL)) != NULL) && 
+        (EVP_PKEY_sign_message_init(pctx, sig_alg, params) == 1) &&
+        (EVP_PKEY_sign(pctx, sig, &out_len, msg, msg_len) == 1)) 
+    {
+        *sig_len = out_len;
+        status = MTLLIB_OK;
+    }
+    EVP_SIGNATURE_free(sig_alg);
+    EVP_PKEY_CTX_free(pctx);
+    EVP_PKEY_free(pkey);
+    return status;
+}
+
+/**
+ * Function that routes to crypto library to use for sign.
+ * @param ctx       MTL Library Context to use
+ * @param sig       Byte array containing signature
+ * @param sig_len   Length of signature array
+ * @param msg       Byte array containing message
+ * @param msg_len   Length of message
+ */
+MTLLIB_STATUS mtllib_util_sign(MTLLIB_CTX *ctx, uint8_t *sig, size_t *sig_len, const uint8_t *msg, size_t msg_len) {
+    if ((ctx == NULL) || (ctx->algo_params == NULL) || (ctx->signature == NULL) || (ctx->secret_key == NULL) ||
+        (sig == NULL) || (sig_len == NULL) || ((msg == NULL) && (msg_len != 0)))
+    {
+        return MTLLIB_NULL_PARAMS;
+    }
+
+    switch(ctx->algo_params->library)
+    {
+        case OPENSSL:
+            return mtllib_util_sign_openssl(ctx, sig, sig_len, msg, msg_len);
+        case NONE:
+        default:
+            return MTLLIB_BAD_ALGORITHM;
+    }
+
+}
+
+/**
+ * Function that routes to crypto library to use for verify.
+ * @param ctx       MTL Library Context to use
+ * @param sig       Byte array containing signature
+ * @param sig_len   Length of signature array
+ * @param msg       Byte array containing message
+ * @param msg_len   Length of message
+ */
+MTLLIB_STATUS mtllib_util_verify(MTLLIB_CTX *ctx, uint8_t *sig, size_t sig_len, const uint8_t *msg, size_t msg_len) {
+    if ((ctx == NULL) || (ctx->algo_params == NULL) || (ctx->signature == NULL) || (ctx->public_key == NULL) ||
+        (sig == NULL) || ((msg == NULL) && (msg_len != 0)))
+    {
+        return MTLLIB_NULL_PARAMS;
+    }
+
+    switch(ctx->algo_params->library)
+    {
+        case OPENSSL:
+            return mtllib_util_verify_openssl(ctx, sig, sig_len, msg, msg_len);
+        case NONE:
+        default:
+            return MTLLIB_BAD_ALGORITHM;
+    }
+
+}
+

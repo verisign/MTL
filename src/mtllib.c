@@ -131,7 +131,7 @@ void mtllib_key_free(MTLLIB_CTX *ctx)
         ctx->secret_key = NULL;
         if (ctx->signature)
         {
-            OQS_SIG_free(ctx->signature);
+            free(ctx->signature);
             ctx->signature = NULL;
         }   
         if (ctx->mtl)
@@ -295,6 +295,10 @@ MTLLIB_STATUS mtllib_key_from_buffer(MTLLIB_BUFFER *buffer, MTLLIB_CTX **ctx)
         return MTLLIB_BAD_VALUE;
     }
     sid.length = bytes_len - 4;
+    if(sid.length > EVP_MAX_MD_SIZE) {
+        free(mtllib_ctx);
+        return MTLLIB_BAD_VALUE;        
+    }
     memcpy(&sid.id, record, sid.length);
     free(record);
 
@@ -329,6 +333,11 @@ MTLLIB_STATUS mtllib_key_from_buffer(MTLLIB_BUFFER *buffer, MTLLIB_CTX **ctx)
         free(mtllib_ctx);
         return MTLLIB_BAD_VALUE;
     }
+    if(sid.length != hash_size * 2) {
+        free(mtllib_ctx);
+        return MTLLIB_BAD_VALUE;        
+    }
+
 
     // Leaf Nodes
     for (index = 0; index < leaf_count; index++)
@@ -571,6 +580,16 @@ MTLLIB_STATUS mtllib_sign_append_with_ctx_str(MTLLIB_CTX *ctx,
     }
     *mtl_node = NULL;
 
+    if ((mtllib_buffer_in_use(msg) > 65535) ||
+        (mtllib_buffer_in_use(ctx_str) > 65535)) {
+        
+        // This works for messages limited ot 65535 bytes (aka DNS TCP)
+        // Can update API for size_t if needed.
+
+        LOG_ERROR("Unable to add message to node set");
+        return MTLLIB_SIGN_FAIL;            
+    }
+
     if (mtl_hash_and_append(ctx->mtl,
                             mtllib_buffer_data_ptr(msg), 
                             mtllib_buffer_in_use(msg),
@@ -730,7 +749,6 @@ MTLLIB_STATUS mtllib_sign_get_signed_ladder(MTLLIB_CTX *ctx, MTLLIB_BUFFER *ladd
     size_t ladder_sig_len;
     uint8_t *ladder_buffer = NULL;
     uint32_t ladder_buffer_len = 0;
-    uint32_t oqs_return_code = OQS_ERROR;
 
     if ((ctx == NULL) || (ctx->mtl == NULL) || (ctx->algo_params == NULL) ||
         (ladder == NULL))
@@ -747,22 +765,9 @@ MTLLIB_STATUS mtllib_sign_get_signed_ladder(MTLLIB_CTX *ctx, MTLLIB_BUFFER *ladd
     memcpy(ladder_sig, ladder_buffer, ladder_buffer_len);
     mtl_ladder_free(ladder_ptr);
     uint32_to_bytes(&ladder_sig[ladder_buffer_len], ctx->signature->length_signature);
-    if (ctx->signature->sig_with_ctx_support) {
-        oqs_return_code = OQS_SIG_sign_with_ctx_str(ctx->signature, 
-                     ladder_sig + 4 + ladder_buffer_len, &ladder_sig_len, 
-                     ladder_buffer, ladder_buffer_len, 
-                     MTL_SIGNING_CTX_STR, MTL_SIGNING_CTX_STR_LEN,
-                     ctx->secret_key);
-    }
-    else {
-        // OQS_SIG_sign_with_ctx_str() supports the use of context strings
-        // Since the context string MUST be null as per draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00, OQS_SIG_sign() is used instead                  
-        oqs_return_code = OQS_SIG_sign(ctx->signature, 
-                     ladder_sig + 4 + ladder_buffer_len, &ladder_sig_len, 
-                     ladder_buffer, ladder_buffer_len, 
-                     ctx->secret_key);
-    }
-    if (oqs_return_code != OQS_SUCCESS)
+
+    if(mtllib_util_sign(ctx, ladder_sig + 4 + ladder_buffer_len, &ladder_sig_len, 
+                        ladder_buffer, ladder_buffer_len) != MTLLIB_OK)
     {
         free(ladder_sig);
         free(ladder_buffer);
@@ -865,7 +870,7 @@ MTLLIB_STATUS mtllib_verify(MTLLIB_CTX *ctx,
  * MTL Library verify a signature (full or condensed)
  * @param ctx        input buffer holding the key
  * @param msg           msg to authenticate
- * @param ctx_str       context string with which to authenticate msg; MUST be null as per draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00
+ * @param ctx_str       context string with which to authenticate msg; MUST be null as per draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07
  * @param sig           pointer to the signature bytes
  * @param ladder        optional pointer to pre-verified ladder (for condensed signatures)
  * @param condensed_len optional pointer that will be filled in to the condensed length
@@ -1060,7 +1065,6 @@ MTLLIB_STATUS mtllib_verify_signed_ladder(MTLLIB_CTX *ctx, MTLLIB_BUFFER *buffer
 {
     LADDER *ladder = NULL;
     size_t ladder_len = 0;
-    uint32_t oqs_return_code = OQS_ERROR;
 
     if ((ctx == NULL) || (buffer == NULL) ||
         (mtllib_buffer_data_ptr(buffer) == NULL) ||
@@ -1084,24 +1088,13 @@ MTLLIB_STATUS mtllib_verify_signed_ladder(MTLLIB_CTX *ctx, MTLLIB_BUFFER *buffer
         LOG_ERROR("Unable to read ladder from buffer");
         return MTLLIB_INDETERMINATE;
     }
-
     // Verify the signature on the ladder...
-    if (ctx->signature->sig_with_ctx_support) {
-        oqs_return_code = OQS_SIG_verify_with_ctx_str(ctx->signature, mtllib_buffer_data_ptr(buffer), ladder_len,
-                       mtllib_buffer_data_ptr(buffer) + 4 + ladder_len, ctx->signature->length_signature, 
-                       MTL_SIGNING_CTX_STR, MTL_SIGNING_CTX_STR_LEN,
-                       ctx->public_key);
-    }
-    else {
-        // OQS_SIG_verify_with_ctx_str() supports the use of context strings
-        // Since the context string MUST be null as per draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00, OQS_SIG_verify() is used instead
-        oqs_return_code = OQS_SIG_verify(ctx->signature, mtllib_buffer_data_ptr(buffer), ladder_len,
-                       mtllib_buffer_data_ptr(buffer) + 4 + ladder_len, ctx->signature->length_signature, 
-                       ctx->public_key);
-    }
-    if (oqs_return_code != OQS_SUCCESS)
+    if (mtllib_util_verify(ctx, 
+        mtllib_buffer_data_ptr(buffer) + 4 + ladder_len,
+        ctx->signature->length_signature,
+        mtllib_buffer_data_ptr(buffer), ladder_len) != MTLLIB_OK)
     {
-        LOG_ERROR("OQS_SIG_verify - Failed!");        
+        LOG_ERROR("Ladder signature verification failed!");        
         return MTLLIB_BOGUS_CRYPTO;
     }
 
@@ -1123,20 +1116,20 @@ size_t mtllib_sig_get_signed_ladder_size(MTLLIB_CTX *ctx) {
     }
     total_rungs = mtl_bit_width(ctx->mtl->nodes.leaf_count);
 
-    // Rung size is: (from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.2.1)
+    // Rung size is: (from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.2)
     //     Left Index  (MTL_INDEX_LEN bytes)
     //     Right Index (MTL_INDEX_LEN bytes)
     //     Rung Hash   (sec_param bytes)
     rung_size = MTL_INDEX_LEN  + MTL_INDEX_LEN + ctx->algo_params->sec_param;
 
-    // Ladder size is: (from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.2.1)
+    // Ladder size is: (from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.2)
     //     Flags          (2 bytes)
     //     SID            (sec_param *2 bytes)
     //     Rung Count     (2 bytes) 
     //     Size of rungs  (total_rungs * rung_size)
     ladder_size = 2 + (ctx->algo_params->sec_param *2) + 2 + (total_rungs * rung_size);
 
-    // Signed ladder size is: (from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.2.1)
+    // Signed ladder size is: (from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.2)
     //      Ladder Size    (see calc above)
     //      Signature Len  (4 bytes)
     //      Signature Data (signature specific)
@@ -1247,4 +1240,45 @@ size_t mtllib_sig_buffer_condensed_sig_len(MTLLIB_BUFFER *buffer,
     buffer_offset += (sib_hash_count * hash_size);
 
     return buffer_offset;
+}
+
+/**
+ * MTL Library get the length of the ladder in a signed ladder buffer
+ * @param buffer     pointer to the signed ladder bytes
+ * @param hash_size  size of the hash for the specific algorithm
+ * @return length in bytes of the condensed signature
+ */
+size_t mtllib_sig_buffer_get_ladder_length(MTLLIB_BUFFER *buffer, uint16_t hash_size) {
+    size_t length = 0;
+    uint8_t flag_value[] = {0x00, 0x00};
+    uint16_t rung_count;
+    /* The ladder header is the following length
+     * Flags: 2 bytes
+     * SID: 2 * hash_size bytes
+     */
+    size_t header = 2 + (2 * hash_size);
+
+    if((buffer == NULL)|| (mtllib_buffer_in_use(buffer) < 36)) {
+        return 0;
+    }
+
+    // Must start with flags which are required to be 0
+    if (memcmp(mtllib_buffer_data_ptr(buffer), flag_value, 2) != 0) {
+        return 0;
+    }
+
+    // Get number of rungs
+    bytes_to_uint16(mtllib_buffer_data_ptr(buffer) + header, &rung_count);
+
+    /* The ladder length is
+     * Header size
+     * Rung Count: 2 bytes
+     * Rung size = Rung Count * (16 bytes index + hash size)
+     */
+    length = header + 2 + (rung_count * (16 + hash_size));
+
+    if (mtllib_buffer_in_use(buffer) < length) {
+        return 0;
+    }
+    return length;
 }

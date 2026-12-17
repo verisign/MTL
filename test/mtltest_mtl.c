@@ -227,93 +227,6 @@ uint8_t mtltest_mtl_set_scheme_functions_null(void)
 	return 0;
 }
 
-/** \todo revisit once PRF randomizers are implemented
- * Test the mtl append function
- *
-uint8_t mtltest_mtl_append(void)
-{
-	MTL_CTX *mtl_ctx = NULL;
-	SEED pk_seed;
-	SERIESID sid;
-	uint16_t i;
-	uint8_t *hash;
-	uint8_t ref_val[32];
-	uint8_t authpath[8][32] =
-	    { {0x45, 0x32, 0x02, 0x36, 0x48, 0x70, 0x92, 0x96,
-	       0x31, 0x6c, 0xaa, 0x8a, 0x24, 0x08, 0xea, 0x36,
-	       0xe3, 0xb8, 0x04, 0xcf, 0x80, 0xf1, 0xab, 0x5e,
-	       0x39, 0xbc, 0xc7, 0x9c, 0xea, 0xfb, 0x5b, 0x4e},
-	{0xe6, 0x20, 0xbe, 0x4a, 0xf8, 0x85, 0xef, 0x18,
-	 0xa2, 0x83, 0xf7, 0x8a, 0x4c, 0xc6, 0x97, 0x0c,
-	 0xbe, 0x6c, 0xb1, 0x6a, 0x2c, 0x2b, 0x37, 0xf5,
-	 0xc2, 0xf5, 0xf2, 0x5e, 0xb4, 0xfa, 0xd7, 0x47},
-	{0x26, 0xd5, 0x19, 0xf5, 0x59, 0x2f, 0xf8, 0xf6,
-	 0xbb, 0x9f, 0xf2, 0x62, 0x62, 0xa3, 0xde, 0x2d,
-	 0x99, 0xde, 0xc5, 0xf8, 0x00, 0xcc, 0x19, 0xab,
-	 0x47, 0xf4, 0xfe, 0xc4, 0xcf, 0x61, 0xb9, 0x43},
-	{0xfe, 0x4e, 0x22, 0xcf, 0x8a, 0x62, 0x0d, 0x58,
-	 0xa3, 0x0b, 0x5b, 0x2c, 0x85, 0x59, 0xfc, 0x6f,
-	 0xc0, 0x5f, 0x10, 0x2b, 0xcc, 0x85, 0x07, 0x19,
-	 0x21, 0x08, 0x26, 0xc7, 0x7e, 0xa9, 0xc7, 0x94},
-	{0xd6, 0x9b, 0x13, 0xe2, 0x00, 0xad, 0xbe, 0x34,
-	 0x40, 0x43, 0x0c, 0xde, 0x02, 0x91, 0x62, 0x0b,
-	 0x57, 0x4b, 0xb2, 0x58, 0x02, 0x72, 0x22, 0x12,
-	 0x04, 0x9b, 0xac, 0x65, 0xc9, 0x5e, 0xde, 0x22},
-	{0x27, 0x87, 0x75, 0x92, 0x14, 0x33, 0xf9, 0x3d,
-	 0x62, 0xf7, 0xcc, 0xb1, 0x15, 0x52, 0xc5, 0xf1,
-	 0xdd, 0x3d, 0xdc, 0x8d, 0x45, 0x26, 0x13, 0xdf,
-	 0x20, 0xef, 0xd0, 0x34, 0x0e, 0x17, 0xc8, 0xb7},
-	{0xfb, 0x46, 0xec, 0xda, 0xf8, 0x7e, 0x2b, 0x33,
-	 0xa6, 0xe8, 0x3d, 0x94, 0x58, 0x87, 0x6c, 0xc8,
-	 0x4b, 0x15, 0x5e, 0x38, 0xc0, 0x53, 0xb9, 0xa3,
-	 0x16, 0xd4, 0xf8, 0x32, 0x1a, 0x84, 0x2a, 0x8a},
-	{0xab, 0x6a, 0xcd, 0xfe, 0xa1, 0x35, 0xf5, 0x12,
-	 0xc0, 0x0b, 0x54, 0x9f, 0x5a, 0xf0, 0xaf, 0xd7,
-	 0x5c, 0x6f, 0x5a, 0x0d, 0x3f, 0x14, 0x4d, 0x70,
-	 0x62, 0xa3, 0xe6, 0xbf, 0xde, 0x15, 0x18, 0x7b}
-	};
-	uint32_t target_nodeid = MTL_TREE_PAGE_SIZE / 2 / 32;
-
-	memset(&ref_val[0], 0, 32);
-
-	sid.length = 8;
-	memset(&sid.id, 0, sid.length);
-	pk_seed.length = 32;
-	memset(pk_seed.seed, 0, 32);
-
-	assert(mtl_initns(&mtl_ctx, &pk_seed, &sid, NULL) == MTL_OK);
-	assert(mtl_set_scheme_functions(mtl_ctx, 0,
-					mtl_test_hash_msg,
-					mtl_test_hash_leaf,
-					mtl_test_hash_int, NULL) == MTL_OK);
-
-	for (i = 0; i < 8; i++) {
-		assert(mtl_append
-		       (mtl_ctx, (uint8_t *) "Test Data String", 16, i) == MTL_OK);
-		assert(mtl_node_set_fetch(&mtl_ctx->nodes, i, i, &hash) == MTL_OK);
-		assert(memcmp(&hash[0], &authpath[i][0], 32) == 0); 
-
-		free(hash);
-	}
-	for (i = 8; i <= target_nodeid; i++) {
-		assert(mtl_append
-		       (mtl_ctx, (uint8_t *) "Test Data String", 16, i) == MTL_OK);
-		assert(mtl_node_set_fetch(&mtl_ctx->nodes, i, i, &hash) == MTL_OK);
-		free(hash);
-	}
-
-	assert(mtl_node_set_fetch
-	       (&mtl_ctx->nodes, target_nodeid, target_nodeid, &hash) == MTL_OK);
-	free(hash);
-	assert(mtl_node_set_fetch
-	       (&mtl_ctx->nodes, target_nodeid + 1, target_nodeid + 1,
-		&hash) == MTL_ERROR);
-
-	assert(mtl_free(mtl_ctx) == MTL_OK);
-	return 0;
-}
-*/
-
 /**
  * Test the mtl append function with the randomizer
  */
@@ -323,7 +236,6 @@ uint8_t mtltest_mtl_append_random(void)
 	SERIESID sid;
 	uint16_t i;
 	uint8_t *hash;
-	uint8_t ref_val[32];
 	uint8_t authpath[8][32] =
 	    { {0xe2, 0xc2, 0x5a, 0x9e, 0x5b, 0xa4, 0xe4, 0x47,
 	       0x73, 0xb6, 0x3b, 0x71, 0xc9, 0x68, 0xa0, 0x64,
@@ -360,8 +272,6 @@ uint8_t mtltest_mtl_append_random(void)
 	};
 	uint32_t target_nodeid = MTL_TREE_PAGE_SIZE / 2 / 32;
 
-	memset(&ref_val[0], 0, 32);
-
 	sid.length = 8;
 	memset(sid.id, 0, sid.length);
 
@@ -374,7 +284,7 @@ uint8_t mtltest_mtl_append_random(void)
 		assert(mtl_append
 		       (mtl_ctx, (uint8_t *) "Test Data String", 16, NULL, 0, i) == MTL_OK);
 		assert(mtl_node_set_fetch(&mtl_ctx->nodes, i, i, &hash) == MTL_OK);
-		assert(memcmp(&hash[0], &authpath[i][0], 32) != 0);
+		assert(memcmp(&hash[0], &authpath[i][0], mtl_ctx->nodes.hash_size) != 0);
 		free(hash);
 	}
 	for (i = 8; i <= target_nodeid; i++) {
@@ -961,71 +871,6 @@ uint8_t mtltest_mtl_rung_null(void)
 	return 0;
 }
 
-/** \todo Revist once PRF randomizers are implemented
- * Test the mtl verify function
- *
-uint8_t mtltest_mtl_verify(void)
-{
-	MTL_CTX *mtl_ctx = NULL;
-	MTL_CTX *mtl_verify_ctx = NULL;
-	SERIESID sid;
-	SEED pk_seed;
-	uint32_t i, j;
-	RUNG *rung;
-	LADDER *ladder;
-	AUTHPATH *auth;
-	RANDOMIZER *mtl_random;
-	uint8_t data_value[EVP_MAX_MD_SIZE];
-
-	sid.length = 8;
-	memset(sid.id, 0, sid.length);
-	pk_seed.length = 32;
-	memset(pk_seed.seed, 0, 32);
-
-	assert(mtl_initns(&mtl_ctx, &pk_seed, &sid, NULL) == MTL_OK);
-	assert(mtl_set_scheme_functions(mtl_ctx, 0,
-					mtl_test_hash_msg,
-					mtl_test_hash_leaf,
-					mtl_test_hash_int, NULL) == MTL_OK);
-
-	for (i = 0; i < 6; i++) {
-		assert(mtl_hash_and_append
-		       (mtl_ctx, (uint8_t *) "Test Data String", 16, &j) == MTL_OK);
-		assert(j == i);
-	}
-
-	ladder = mtl_ladder(mtl_ctx);
-	assert(mtl_randomizer_and_authpath(mtl_ctx, 1, &mtl_random, &auth) == MTL_OK);
-	rung = mtl_rung(auth, ladder);
-
-	// Make a new context for verfication (it doesn't have the secret key data)
-	assert(mtl_initns(&mtl_verify_ctx, &pk_seed, &sid, NULL) == MTL_OK);
-	assert(mtl_set_scheme_functions(mtl_verify_ctx, 0,
-					mtl_test_hash_msg,
-					mtl_test_hash_leaf,
-					mtl_test_hash_int, NULL) == MTL_OK);
-
-	// Test verification function with good randomizer
-	mtl_test_hash_msg(mtl_verify_ctx->sig_params, &mtl_verify_ctx->sid, 1,
-			  mtl_random->value, mtl_random->length,
-			  (uint8_t *) "Test Data String", 16, &data_value[0],
-			  mtl_verify_ctx->nodes.hash_size, NULL, &mtl_random->value, &mtl_random->length);
-				  
-	assert(mtl_verify
-	       (mtl_verify_ctx, data_value, mtl_verify_ctx->nodes.hash_size,
-				mtl_random, auth, rung) == MTL_OK);
-
-	assert(mtl_authpath_free(auth) == MTL_OK);
-	assert(mtl_ladder_free(ladder) == MTL_OK);
-	assert(mtl_free(mtl_ctx) == MTL_OK);
-	assert(mtl_free(mtl_verify_ctx) == MTL_OK);
-	free(mtl_random->value);
-	free(mtl_random);
-
-	return 0;
-}
-*/
-
 /**
  * Test the mtl verify function with randomization
  */
@@ -1046,8 +891,8 @@ uint8_t mtltest_mtl_verify_rand(void)
 
 	assert(mtl_initns(&mtl_ctx, &sid, MTL_PRIVATE_KEY) == MTL_OK);
 	assert(mtl_set_scheme_functions(mtl_ctx, 1,
-					mtl_node_set_hash_leaf_sha2,
-					mtl_node_set_hash_int_sha2) == MTL_OK);
+					mtl_node_set_hash_leaf_cshake,
+					mtl_node_set_hash_int_cshake) == MTL_OK);
 
 	for (i = 0; i < 6; i++) {
 		assert(mtl_hash_and_append
@@ -1064,8 +909,8 @@ uint8_t mtltest_mtl_verify_rand(void)
 	// Make a new context for verfication (it doesn't have the secret key data)
 	assert(mtl_initns(&mtl_verify_ctx, &sid, MTL_PRIVATE_KEY) == MTL_OK);
 	assert(mtl_set_scheme_functions(mtl_verify_ctx, 1,
-					mtl_node_set_hash_leaf_sha2,
-					mtl_node_set_hash_int_sha2) == MTL_OK);
+					mtl_node_set_hash_leaf_cshake,
+					mtl_node_set_hash_int_cshake) == MTL_OK);
 
 	// Test verification function with different randomizer
 	mtl_random->value[3] = ~mtl_random->value[3];
