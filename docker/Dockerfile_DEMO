@@ -31,7 +31,7 @@
 # 	POSSIBILITY OF SUCH DAMAGE.
 #
 
-# Need to following dependency for access to openssl/liboqs.so
+# Need to following dependency for access to openssl
 FROM pqc_base:latest AS base_image
 
 # Install python in this container for the notebook
@@ -47,7 +47,8 @@ RUN mkdir -p /app/jupyter/
 COPY examples/demo/ /app/jupyter/
 WORKDIR /app/jupyter
 
-# Expose the default JupyterLab promoteEXPOSE 8888
+# Expose the default JupyterLab promote
+EXPOSE 8888
 
 # End with a CMD syntax
 CMD ["jupyter-lab","--ip=0.0.0.0","--allow-root","--no-browser","--NotebookApp.token=''","--NotebookApp.password=''"]

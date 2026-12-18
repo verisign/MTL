@@ -396,7 +396,7 @@ uint8_t mtltest_mtl_randomizer_and_authpath_random(void)
 		       (mtl_ctx, index, &mtl_rand, &auth) == MTL_OK);
 
 		assert(mtl_rand->length == 16);
-		assert(memcmp(mtl_rand->value, sid.id, sid.length) != 0);
+		assert(memcmp(mtl_rand->value, sid.id, mtl_rand->length) != 0);
 
 		assert(auth->flags == 0);
 		assert(auth->sid.length == sid.length);
@@ -419,88 +419,6 @@ uint8_t mtltest_mtl_randomizer_and_authpath_random(void)
 
 	return 0;
 }
-
-/** \todo Revisit this test once PRF randomization implemented
- * Verify message hashing and verification
- *
-uint8_t mtltest_mtl_hash_and_verify(void)
-{
-	SEED pk_seed;
-	SERIESID sid;
-	MTL_CTX *mtl_ctx = NULL;
-	char message_buffer[32];
-	uint32_t index, added_index;
-	static const SPX_PARAMS params;
-	RANDOMIZER *mtl_rand;
-	AUTHPATH *auth;
-	LADDER *ladder;
-	RUNG *rung;
-
-	memset(&sid, 0, sizeof(SERIESID));
-	sid.length = 8;
-
-	memset(&pk_seed, 0x22, sizeof(SEED));
-	pk_seed.length = 32;
-	memset(pk_seed.seed, 0x55, 32);
-
-	assert(mtl_initns(&mtl_ctx, &pk_seed, &sid, NULL) == MTL_OK);
-	assert(mtl_set_scheme_functions(mtl_ctx, (void*)&params, 0,
-					mtl_test_hash_msg,
-					mtl_test_hash_leaf,
-					mtl_test_hash_int, NULL) == MTL_OK);
-
-	// Insert records for verification later
-	for (index = 0; index < 16; index++) {
-		sprintf(message_buffer, "Verification Msg %d\n", index);
-		assert(mtl_hash_and_append
-		       (mtl_ctx, (unsigned char *)message_buffer,
-			strlen(message_buffer), &added_index) == MTL_OK);
-		assert(added_index == index);
-	}
-
-	// Get ladder and rung
-	ladder = mtl_ladder(mtl_ctx);
-
-	// Verify that authpaths and randomizers are avaialble
-	for (index = 0; index < 16; index++) {
-		assert(mtl_randomizer_and_authpath
-		       (mtl_ctx, index, &mtl_rand, &auth) == MTL_OK);
-
-		sprintf(message_buffer, "Verification Msg %d\n", index);
-		rung = mtl_rung(auth, ladder);
-		assert(mtl_hash_and_verify
-		       (mtl_ctx, (unsigned char *)message_buffer,
-			strlen(message_buffer), mtl_rand, auth, rung) == MTL_OK);
-
-		assert(mtl_authpath_free(auth) == MTL_OK);
-		assert(mtl_randomizer_free(mtl_rand) == MTL_OK);
-	}
-
-	// Verify NULL parameters
-	assert(mtl_hash_and_verify(NULL, (unsigned char *)message_buffer,
-				   strlen(message_buffer), mtl_rand,
-				   auth, rung) != MTL_OK);
-	assert(mtl_hash_and_verify(mtl_ctx, NULL,
-				   strlen(message_buffer), mtl_rand,
-				   auth, rung) != MTL_OK);
-	assert(mtl_hash_and_verify(mtl_ctx, (unsigned char *)message_buffer,
-				   0, mtl_rand, auth, rung) != MTL_OK);
-	assert(mtl_hash_and_verify(mtl_ctx, (unsigned char *)message_buffer,
-				   strlen(message_buffer), NULL,
-				   auth, rung) != MTL_OK);
-	assert(mtl_hash_and_verify(mtl_ctx, (unsigned char *)message_buffer,
-				   strlen(message_buffer), mtl_rand,
-				   NULL, rung) != MTL_OK);
-	assert(mtl_hash_and_verify(mtl_ctx, (unsigned char *)message_buffer,
-				   strlen(message_buffer), mtl_rand,
-				   auth, NULL) != MTL_OK);
-
-	assert(mtl_ladder_free(ladder) == MTL_OK);
-	assert(mtl_free(mtl_ctx) == MTL_OK);
-
-	return 0;
-}
-*/
 
 /**
  * Verify message hashing and verification w/randomization

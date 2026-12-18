@@ -8,7 +8,18 @@ n = 16
 
 
 ## ------------------ Import and Types -------------------- ##
-libcrypto = ctypes.CDLL("/usr/local/lib64/libcrypto.so.3")
+def load_libcrypto():
+    """
+    To load libcrypto.so.3 using the dynamic linker; try a hardcoded path if fails
+    """
+    try: 
+        # For many cases, the path is: /usr/local/lib64/libcrypto.so.3
+        return ctypes.CDLL("libcrypto.so.4")
+    except OSError:
+        # For macOS
+        return ctypes.CDLL("/lib64/libcrypto.so.4")
+
+libcrypto = load_libcrypto()
 
 EVP_PKEY_p = ctypes.c_void_p
 EVP_PKEY_CTX_p = ctypes.c_void_p

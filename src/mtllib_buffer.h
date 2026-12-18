@@ -40,7 +40,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include <oqs/sig.h>
 #include "mtllib_status.h"
 
 /** Maximum size supported for a single buffer element */
@@ -126,5 +125,12 @@ MTLLIB_STATUS mtllib_buffer_append(MTLLIB_BUFFER* buffer, uint8_t* data, size_t 
  */
 MTLLIB_STATUS mtllib_buffer_append_at(MTLLIB_BUFFER* buffer, uint8_t* data, size_t length, size_t position);
 
+/**
+ * MTL Library function to clone a copy of a buffer into a new buffer
+ * @param new_buffer pointer to the buffer to create
+ * @param buffer pointer to the existing buffer to clone
+ * @return MTLLIB_STATUS MTLLIB_OK if successful
+ */
+MTLLIB_STATUS mtllib_buffer_clone(MTLLIB_BUFFER** new_buffer, MTLLIB_BUFFER* buffer);
 
 #endif //__MTL_LIB_BUFFER_H__

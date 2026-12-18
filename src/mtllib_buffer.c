@@ -185,3 +185,20 @@ MTLLIB_STATUS mtllib_buffer_append_at(MTLLIB_BUFFER* buffer, uint8_t* data, size
     
     return MTLLIB_OK;
 }
+
+/**
+ * MTL Library function to clone a copy of a buffer into a new buffer
+ * @param new_buffer pointer to the buffer to create
+ * @param buffer pointer to the existing buffer to clone
+ * @return MTLLIB_STATUS MTLLIB_OK if successful
+ */
+MTLLIB_STATUS mtllib_buffer_clone(MTLLIB_BUFFER** new_buffer, MTLLIB_BUFFER* buffer) {
+    if((buffer == NULL) || (new_buffer == NULL)) {
+        return MTLLIB_NULL_PARAMS;
+    }
+
+    mtllib_buffer_initialize(new_buffer, mtllib_buffer_size(buffer), NULL);
+    mtllib_buffer_append(*new_buffer, mtllib_buffer_data_ptr(buffer), mtllib_buffer_in_use(buffer));
+
+    return MTLLIB_OK;
+}

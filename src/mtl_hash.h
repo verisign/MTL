@@ -47,8 +47,11 @@
 
 
 // Defined hash families
-#define MTL_HASH_SHA2 1
-#define MTL_HASH_SHAKE 2
+#define MTL_HASH_SHAKE 1
+
+// cSHAKE customization strings (S) from draft-kaizer-dnsop-ml-dsa-mtl-dnssec 5.2
+#define MTL_HASH_CUSTOM_LEAF "MTLLEAF"
+#define MTL_HASH_CUSTOM_INT "MTLINT"
 
 // H_leaf and H_int function  pointer types
 typedef MTLSTATUS H_LEAF(SERIESID * sid,
@@ -64,41 +67,20 @@ typedef MTLSTATUS H_INT(SERIESID * sid,
 				  		uint8_t * hash_left,
 				  		uint8_t * hash_right, uint8_t * hash_out,
 				  		uint32_t hash_len);
-						
-// H_mtl pointer type, not yet modified						
-typedef MTLSTATUS H_MSG(void *params, SERIESID * sid, MTL_INDEX node_id,
-			     		uint8_t * randomizer, uint32_t randomizer_len,
-			     		uint8_t * msg_buffer, uint32_t msg_length,
-			     		uint8_t * hash, uint32_t hash_length, char* ctx,
-				 		uint8_t ** rmtl, uint32_t * rmtl_len);
 
 /*****************************************************************
-* cSHA2-X Hash Function - Based on OpenSSL EVP API
-* From draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00
+* cSHAKE Hash Function - Based on OpenSSL EVP API.
+* Automatically uses cSHAKE128 or cSHAKE256 based on hash_len. 
+* Uses fixed customization strings for leaf and internal nodes from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07. 
 ******************************************************************
  * @param out:     output hash buffer
  * @param in:      Input buffer
  * @param in_len:  Size of the input buffer
  * @param out_len: Desired output size. Also interpreted as security parameter
+ * @param custom:  Customization string S as in NIST 800-185
  * @return MTL_OK on success
  */
-MTLSTATUS mtl_hash_sha2(uint8_t * out, const uint8_t * in, size_t in_len, size_t out_len);
-
-
-/*****************************************************************
-* cSHAKE Hash Function - Based on OpenSSL EVP API.
-* Automatically uses cSHAKE128 or cSHAKE256 based on hash_len. 
-* Uses fixed customization strings for leaf and internal nodes from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00. 
-* NOTE: cSHAKE not yet supported by OpenSSL stable versions. For now, we use SHAKE as a placeholder. 
-******************************************************************
- * @param out:     output hash buffer
- * @param in:      Input buffer
- * @param in_len:  Size of the input buffer
- * @param hash_len: Desired output size. Also interpreted as security parameter
- * @return MTL_OK on success
- */
-MTLSTATUS mtl_hash_shake(uint8_t * out, const uint8_t * in, size_t in_len, size_t out_len);
-
+MTLSTATUS mtl_hash_cshake(uint8_t * out, const uint8_t * in, size_t in_len, size_t out_len, const char * custom);
 
 /*****************************************************************
 * Hash the message set with the rand
@@ -111,7 +93,7 @@ MTLSTATUS mtl_hash_shake(uint8_t * out, const uint8_t * in, size_t in_len, size_
  * @param msg_len:    Length of the msg_buffer array
  * @param hash_out:       Pointer to byte array where hash is stored
  * @param hash_len:   Length of hash byte array. Also interpreted as security parameter
- * @param ctx:        Context string for this message; MUST be null as per draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00
+ * @param ctx:        Context string for this message; MUST be null as per draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07
  * @param algorithm:  Type of algorithm used (#defined values) 
  * @return MTL_OK if successful
  */
@@ -124,8 +106,7 @@ MTLSTATUS mtl_node_set_hash_leaf(
 				      uint8_t * hash_out, uint32_t hash_len, 
 					  uint8_t algorithm);
 
-H_LEAF mtl_node_set_hash_leaf_sha2;
-H_LEAF mtl_node_set_hash_leaf_shake;
+H_LEAF mtl_node_set_hash_leaf_cshake;
 
 /*****************************************************************
 * Hashing Two Child Nodes to Produce an Internal Node.
@@ -148,12 +129,10 @@ MTLSTATUS mtl_node_set_hash_int(
 				  uint8_t * hash_right, uint8_t * hash_out,
 				  uint32_t hash_len, uint8_t algorithm);
 
-H_INT mtl_node_set_hash_int_sha2;
-H_INT mtl_node_set_hash_int_shake;
+H_INT mtl_node_set_hash_int_cshake;
 
 
 /** Simple insecure hash functions for testing purposes only */
-H_MSG mtl_hash_h_msg_testing;
 H_LEAF mtl_hash_h_leaf_testing;
 H_INT mtl_hash_h_int_testing;
 

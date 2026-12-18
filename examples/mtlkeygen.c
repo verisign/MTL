@@ -41,8 +41,6 @@
 #include <unistd.h>
 #include <sys/stat.h>
 
-#include <oqs/sig.h>
-
 #include "mtl_example_util.h"
 
 #include "mtllib.h"

@@ -76,7 +76,7 @@ uint32_t mtl_auth_path_from_buffer(uint8_t *buffer, size_t buffer_size,
 		return 0;
 	}
 
-	// Authentication Path from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.1
+	// Authentication Path from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.1
 	// Flags (2)
 	VERIFY_AUTH_BUFFER_LEN	(sig_ptr, sizeof(path->flags), sig_end_ptr, path, mtl_rand, auth_path);
 	sig_ptr += bytes_to_uint16(sig_ptr, &path->flags);
@@ -89,7 +89,7 @@ uint32_t mtl_auth_path_from_buffer(uint8_t *buffer, size_t buffer_size,
 	sig_ptr += sid_len;
 	sig_size += sid_len;
 
-	// Randomizer from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.1
+	// Randomizer from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.1
 	mtl_rand->value = malloc(hash_size);
 	if (mtl_rand->value == NULL) {
 		LOG_ERROR("Unable to allocate space for randomizer auth");
@@ -172,7 +172,7 @@ uint32_t mtl_auth_path_to_buffer(RANDOMIZER * randomizer, AUTHPATH * auth_path,
 		return 0;
 	}
 
-	// Condensed signature from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.1
+	// Condensed signature from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.1
 	// Condensed Sig = flags + SID + randomizer + leaf index + target left index 
 	//  + target right index + sibling count + list of siblings 
 	sig_size =
@@ -186,7 +186,7 @@ uint32_t mtl_auth_path_to_buffer(RANDOMIZER * randomizer, AUTHPATH * auth_path,
 	}	
 	sig_ptr = sig_buffer;
 
-	// Authentication Path from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.1
+	// Authentication Path from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.1
 	// Flags (2)
 	sig_ptr += uint16_to_bytes(sig_ptr, auth_path->flags);
 
@@ -194,7 +194,7 @@ uint32_t mtl_auth_path_to_buffer(RANDOMIZER * randomizer, AUTHPATH * auth_path,
 	memcpy(sig_ptr, auth_path->sid.id, auth_path->sid.length);
 	sig_ptr += auth_path->sid.length;
 
-	// Randomizer from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.1
+	// Randomizer from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.1
 	memcpy(sig_ptr, randomizer->value, randomizer->length);
 	sig_ptr += randomizer->length;
 
@@ -250,7 +250,7 @@ uint32_t mtl_ladder_from_buffer(uint8_t *buffer, size_t buffer_size,
 	RUNG *rung;
 	size_t rung_hash_length = 0;
 
-	// Ladder from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.2.1
+	// Ladder from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.2
 	// Flags (2)
 	VERIFY_LADDER_BUFFER_LEN(sig_ptr, sizeof(ladder->flags), sig_end_ptr, ladder, ladder_ptr);	
 	sig_ptr += bytes_to_uint16(sig_ptr, &ladder->flags);
@@ -268,7 +268,7 @@ uint32_t mtl_ladder_from_buffer(uint8_t *buffer, size_t buffer_size,
 	sig_ptr += bytes_to_uint16(sig_ptr, &ladder->rung_count);
 	ladder_size += sizeof(ladder->rung_count);
 
-	// Rung from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.2.1
+	// Rung from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.2
 	rung_hash_length = sizeof(RUNG) * (size_t)ladder->rung_count;
 	ladder->rungs = malloc(rung_hash_length);
 	if (ladder->rungs == NULL) {
@@ -331,7 +331,7 @@ uint32_t mtl_ladder_to_buffer(LADDER * ladder, uint32_t hash_size,
 		return 0;		
 	}
 	
-	// draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.2.1 
+	// draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.2
 	// Ladder = flags + SID + rung count + rungs
 	expected_sig_size = sizeof(ladder->flags) + 2*hash_size 
 							+ sizeof(ladder->rung_count) 
@@ -345,7 +345,7 @@ uint32_t mtl_ladder_to_buffer(LADDER * ladder, uint32_t hash_size,
 	}
 	sig_ptr = sig_buffer;
 
-	// Ladder from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.2.1
+	// Ladder from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.2
 	// Flags (2)
 	sig_ptr += uint16_to_bytes(sig_ptr, ladder->flags);
 	sig_size += sizeof(ladder->flags);
@@ -359,7 +359,7 @@ uint32_t mtl_ladder_to_buffer(LADDER * ladder, uint32_t hash_size,
 	sig_ptr += uint16_to_bytes(sig_ptr, ladder->rung_count);
 	sig_size += sizeof(ladder->rung_count);
 
-	// Rung from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.2.1
+	// Rung from draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.2
 	// Rungs        
 	for (index = 0; index < ladder->rung_count; index++) {
 		rung =

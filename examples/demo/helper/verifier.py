@@ -15,7 +15,7 @@ class OSSL_PARAM(ctypes.Structure):
         ("return_size", ctypes.c_size_t)
     ]
 
-libcrypto = ctypes.CDLL("/usr/local/lib64/libcrypto.so.3")
+libcrypto = ctypes.CDLL("/usr/local/lib64/libcrypto.so.4")
 
 # Map OpenSSL handlers to ctypes
 

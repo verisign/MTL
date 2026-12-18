@@ -242,32 +242,17 @@ uint8_t mtltest_mtllib_pubkey_from_buffer(void)
 	MTLLIB_CTX *ctx = NULL;
 	uint8_t *pubkey = NULL;
 	size_t pubkey_len[] = {
-        OQS_SIG_slh_dsa_pure_shake_128s_length_public_key,
-        OQS_SIG_slh_dsa_pure_shake_128f_length_public_key,
-        OQS_SIG_slh_dsa_pure_shake_192s_length_public_key,
-        OQS_SIG_slh_dsa_pure_shake_192f_length_public_key,
-        OQS_SIG_slh_dsa_pure_shake_256s_length_public_key,
-        OQS_SIG_slh_dsa_pure_shake_256f_length_public_key,
-        OQS_SIG_slh_dsa_pure_sha2_128s_length_public_key,
-        OQS_SIG_slh_dsa_pure_sha2_128f_length_public_key,
-        OQS_SIG_slh_dsa_pure_sha2_192s_length_public_key,
-        OQS_SIG_slh_dsa_pure_sha2_192f_length_public_key,
-        OQS_SIG_slh_dsa_pure_sha2_256s_length_public_key,
-        OQS_SIG_slh_dsa_pure_sha2_256f_length_public_key,
-        OQS_SIG_ml_dsa_44_length_public_key,
-        OQS_SIG_ml_dsa_65_length_public_key,
-        OQS_SIG_ml_dsa_87_length_public_key,
-//        OQS_SIG_falcon_512_length_public_key,
-        OQS_SIG_falcon_padded_512_length_public_key,
-//        OQS_SIG_falcon_1024_length_public_key,
-        OQS_SIG_falcon_padded_1024_length_public_key,
+		32,   // MTL-SLH-DSA-SHAKE-128s
+        1312, // MTL-ML-DSA-44
+		1952, // MTL-ML-DSA-65
+		2592  // MTL-ML-DSA-87
 	};
 	uint8_t sid[32];
 	FILE *fd = NULL;
 	MTLLIB_BUFFER *pubkey_buffer = NULL;
 	
 	// use largest pubkey size to set based on above
-	pubkey = calloc(1, OQS_SIG_ml_dsa_87_length_public_key);
+	pubkey = calloc(1, 2592);
 	assert(pubkey != NULL);
 	memset(&sid[0], 0x55, 32);
 	// Setup to get random data for the test pubkey
@@ -1254,7 +1239,7 @@ uint16_t mtltest_mtllib_sig_get_signed_ladder_size(void) {
 		assert(memcmp(handle->sid, &sid[0], 2*secparam) == 0);
 	}
 
-	// Draft - draft-kaizer-dnsop-ml-dsa-mtl-dnssec 5.1.2.1.
+	// Draft - draft-kaizer-dnsop-ml-dsa-mtl-dnssec 5.1.2.
 	size_t expected_size = 2 + 32 + 2 + (4 * 32) + 4 + 2420;
 	assert(mtllib_sig_get_signed_ladder_size(ctx) == expected_size);
 
@@ -1264,17 +1249,15 @@ uint16_t mtltest_mtllib_sig_get_signed_ladder_size(void) {
 	mtllib_sign_free_handle(&handle);
 	mtllib_key_free(ctx);
 	
-	assert(mtllib_sig_get_signed_ladder_size(NULL) == 0);
-	ctx->mtl = NULL;
 	assert(mtllib_sig_get_signed_ladder_size(NULL) == 0);	
 
 	return 0;
 }
 
 uint16_t mtltest_mtllib_sig_buffer_get_hash_size(void) {
-	assert(mtllib_sig_buffer_get_hash_size("ML-DSA-44-MTL-SHAKE-128") == 16);
-	assert(mtllib_sig_buffer_get_hash_size("ML-DSA-65-MTL-SHAKE-192") == 24);
-	assert(mtllib_sig_buffer_get_hash_size("ML-DSA-87-MTL-SHAKE-256") == 32);
+	assert(mtllib_sig_buffer_get_hash_size("MTL-ML-DSA-44") == 16);
+	assert(mtllib_sig_buffer_get_hash_size("MTL-ML-DSA-65") == 16);
+	assert(mtllib_sig_buffer_get_hash_size("MTL-ML-DSA-87") == 16);
 	assert(mtllib_sig_buffer_get_hash_size("Invalid") == 0);
 
 	return 0;
@@ -1339,7 +1322,7 @@ uint16_t mtltest_mtllib_sig_buffer_condensed_sig_len(void) {
 
 	assert(mtllib_buffer_initialize(&sig, full_signature_len, &full_signature[0]) == MTLLIB_OK);
 	
-	// Draft - draft-kaizer-dnsop-ml-dsa-mtl-dnssec 5.1.2.1.	
+	// Draft - draft-kaizer-dnsop-ml-dsa-mtl-dnssec 5.1.2.	
 	size_t expected_size = 2 + 32 + hash_size + 8 + 8 + 8 + 2 + (5 * hash_size);	
 	assert(mtllib_sig_buffer_condensed_sig_len(sig, hash_size) == expected_size);
 	assert(mtllib_sig_buffer_condensed_sig_len(NULL, hash_size) == 0);

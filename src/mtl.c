@@ -42,7 +42,6 @@
  * @param ctx,  the context for this MTL Node Set
  * @param randomize, flag indicating if randomization of messages
  *                   should be used
- * @param hash_msg, the scheme specific hash_msg function
  * @param hash_leaf, the scheme specific leaf hash function
  * @param hash_node, the scheme specific node hash function
  * @return MTLSTATUS: MTL_OK if successful
@@ -70,7 +69,7 @@ MTLSTATUS mtl_set_scheme_functions(MTL_CTX * ctx,
 
 /************************************************************************
  * The following algorithms are implementations from the draft 
- * draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00
+ * draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07
  ************************************************************************/
 
 /*****************************************************************
@@ -93,7 +92,6 @@ MTLSTATUS mtl_initns(MTL_CTX ** mtl_ctx, SERIESID * sid, uint8_t pub_key)
 
 	memcpy(&ctx->sid, sid, sizeof(SERIESID));
 	ctx->randomize = 0;
-	ctx->hash_msg = NULL;
 	ctx->hash_leaf = NULL;
 	ctx->hash_int = NULL;
 	mtl_node_set_init(&ctx->nodes, sid, pub_key);
@@ -245,7 +243,7 @@ MTLSTATUS mtl_node_set_update_parents(MTL_CTX * ctx, MTL_INDEX leaf_index)
 
 /*****************************************************************
 * Computing an Authentication Path for a Data Value.
-* From draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.1
+* From draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.1
 ******************************************************************
  * @param ctx,  the context for this MTL Node Set 
  * @param leaf_index: leaf node index of the data value to authenticate
@@ -321,7 +319,7 @@ AUTHPATH *mtl_authpath(MTL_CTX * ctx, MTL_INDEX leaf_index)
 
 /*****************************************************************
  * Computing a Merkle Tree Ladder for a Node Set.
- * From draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.2.1
+ * From draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.2
  ****************************************************************** 
  * @param ctx,  the context for this MTL Node Set 
  * @return ladder, Merkle tree ladder for this node set, NULL on error
@@ -388,7 +386,7 @@ LADDER *mtl_ladder(MTL_CTX * ctx)
 
 /*****************************************************************
  * Selecting a Ladder Rung.
- * From draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00 section 5.1.2.1
+ * From draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07 section 5.1.2
  ****************************************************************** 
  * @param auth_path, authentication path that needs to be covered
  * @param ladder, Merkle tree ladder to authenticate relative to
@@ -461,12 +459,12 @@ RUNG *mtl_rung(AUTHPATH * auth_path, LADDER * ladder)
 
 /*****************************************************************
  * Verifying an Authentication Path.
- * From draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00
+ * From draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07
  ****************************************************************** 
  * @param ctx,  the context for this MTL Node Set  
  * @param data_value: byte array of data_value data
  * @param data_value_len: length of the data_value byte array
- * @param ctx_str: byte array of context string; MUST be null as per draft-kaizer-dnsop-ml-dsa-mtl-dnssec-00
+ * @param ctx_str: byte array of context string; MUST be null as per draft-kaizer-dnsop-ml-dsa-mtl-dnssec-07
  * @param ctx_str_len: length of the ctx_str byte array; MUST be a 1-octet representation of value 0
  * @param randomizer: (presumed) randomizer for corresponding leaf node
  * @param auth_path, (presumed) authentication path from corresponding

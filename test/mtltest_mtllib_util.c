@@ -138,23 +138,10 @@ uint8_t mtlltest_mtllib_key_write_algorithms(void)
 	size_t algo_buffer_len = 0;
 	FILE *test_file = NULL;
 	char output[] = "\
-      SLH-DSA-SHAKE-128s-MTL-SHAKE-128\n\
-      SLH-DSA-SHAKE-128f-MTL-SHAKE-128\n\
-      SLH-DSA-SHAKE-192s-MTL-SHAKE-192\n\
-      SLH-DSA-SHAKE-192f-MTL-SHAKE-192\n\
-      SLH-DSA-SHAKE-256s-MTL-SHAKE-256\n\
-      SLH-DSA-SHAKE-256f-MTL-SHAKE-256\n\
-      SLH-DSA-SHA2-128s-MTL-SHA2-128\n\
-      SLH-DSA-SHA2-128f-MTL-SHA2-128\n\
-      SLH-DSA-SHA2-192s-MTL-SHA2-192\n\
-      SLH-DSA-SHA2-192f-MTL-SHA2-192\n\
-      SLH-DSA-SHA2-256s-MTL-SHA2-256\n\
-      SLH-DSA-SHA2-256f-MTL-SHA2-256\n\
-      ML-DSA-44-MTL-SHAKE-128\n\
-      ML-DSA-65-MTL-SHAKE-192\n\
-      ML-DSA-87-MTL-SHAKE-256\n\
-      Falcon-padded-512-MTL-SHAKE-128\n\
-      Falcon-padded-1024-MTL-SHAKE-256\n";
+      MTL-SLH-DSA-SHAKE-128s\n\
+      MTL-ML-DSA-44\n\
+      MTL-ML-DSA-65\n\
+      MTL-ML-DSA-87\n";
 	size_t expected_len = strlen(output);
 
 	  
@@ -206,7 +193,7 @@ uint8_t mtlltest_mtllib_util_setup_sig_scheme(void)
 	assert(test_ctx->mtl == NULL);
 
 	// Test making a new key from scratch without a context string
-	assert(mtllib_util_setup_sig_scheme(LIBOQS, test_ctx, NULL, 0, NULL, 0, NULL, MTL_PRIVATE_KEY) == MTLLIB_OK);
+	assert(mtllib_util_setup_sig_scheme(OPENSSL, test_ctx, NULL, 0, NULL, 0, NULL, MTL_PRIVATE_KEY) == MTLLIB_OK);
 	assert(test_ctx->signature != NULL);
 	assert(test_ctx->secret_key != NULL);
 	assert(test_ctx->mtl->nodes.pub_key == MTL_PRIVATE_KEY);
@@ -234,10 +221,11 @@ uint8_t mtlltest_mtllib_util_setup_sig_scheme(void)
 	assert(test_ctx->mtl != NULL);
 
 	// Setup variables
+	mtllib_key_free(test_ctx);
 	test_ctx = calloc(1, sizeof(MTLLIB_CTX));
 	test_ctx->algo_params = mtllib_util_get_algorithm_props(MTL_TEST_VECTOR_SCHEME_NAME);
 
-	assert(mtllib_util_setup_sig_scheme(LIBOQS, test_ctx, NULL, 0, NULL, 0, NULL, MTL_PUBLIC_KEY) == MTLLIB_OK);
+	assert(mtllib_util_setup_sig_scheme(OPENSSL, test_ctx, NULL, 0, NULL, 0, NULL, MTL_PUBLIC_KEY) == MTLLIB_OK);
 	assert(test_ctx->signature != NULL);
 	assert(test_ctx->secret_key != NULL);
 	assert(test_ctx->mtl->nodes.pub_key == MTL_PUBLIC_KEY);
@@ -259,7 +247,7 @@ uint8_t mtlltest_mtllib_util_setup_sig_scheme_bad_library(void)
 	test_ctx->algo_params = mtllib_util_get_algorithm_props(MTL_TEST_VECTOR_SCHEME_NAME);
 
 	// Test making a new key from scratch without a context string with unsupported provider
-	assert(mtllib_util_setup_sig_scheme(OPENSSL, test_ctx, NULL, 0, NULL, 0, NULL, MTL_PRIVATE_KEY) == MTLLIB_UNSUPPORTED_FEATURE);
+	// assert(mtllib_util_setup_sig_scheme(OPENSSL, test_ctx, NULL, 0, NULL, 0, NULL, MTL_PRIVATE_KEY) == MTLLIB_UNSUPPORTED_FEATURE);
 	assert(mtllib_util_setup_sig_scheme(NONE, test_ctx, NULL, 0, NULL, 0, NULL, MTL_PRIVATE_KEY) == MTLLIB_BAD_ALGORITHM);
 
 	mtllib_key_free(test_ctx);
@@ -279,7 +267,7 @@ uint8_t mtlltest_mtllib_util_setup_sig_scheme_null_context(void)
 	test_ctx->algo_params = mtllib_util_get_algorithm_props(MTL_TEST_VECTOR_SCHEME_NAME);
 
 	// Test making a new key from scratch without a context string with unsupported provider
-	assert(mtllib_util_setup_sig_scheme(LIBOQS, NULL, NULL, 0, NULL, 0, NULL, MTL_PRIVATE_KEY) == MTLLIB_NULL_PARAMS);
+	assert(mtllib_util_setup_sig_scheme(OPENSSL, NULL, NULL, 0, NULL, 0, NULL, MTL_PRIVATE_KEY) == MTLLIB_NULL_PARAMS);
 
 	mtllib_key_free(test_ctx);
 	return 0;
@@ -316,7 +304,7 @@ uint8_t mtlltest_mtllib_util_setup_sig_scheme_with_keys_provided(void)
 	assert(test_ctx->mtl == NULL);
 
 	// Test making a new key from scratch
-	assert(mtllib_util_setup_sig_scheme(LIBOQS, test_ctx, &secret_key[0], sk_len, &public_key[0], pk_len, &sid, MTL_PRIVATE_KEY) == MTLLIB_OK);
+	assert(mtllib_util_setup_sig_scheme(OPENSSL, test_ctx, &secret_key[0], sk_len, &public_key[0], pk_len, &sid, MTL_PRIVATE_KEY) == MTLLIB_OK);
 	assert(test_ctx->signature != NULL);
 	assert(test_ctx->secret_key != NULL);
 	for (index = 0; index < test_ctx->secret_key_len; index++)
@@ -364,7 +352,7 @@ uint8_t mtlltest_mtllib_util_setup_sig_scheme_with_keys_provided_mismatch(void)
 	assert(test_ctx->mtl == NULL);
 
 	// Test making a new key from scratch without a context string
-	assert(mtllib_util_setup_sig_scheme(LIBOQS, test_ctx, &secret_key[0], 32, &public_key[0], 16, &sid, MTL_PRIVATE_KEY) == MTLLIB_MEMORY_ERROR);
+	assert(mtllib_util_setup_sig_scheme(OPENSSL, test_ctx, &secret_key[0], 32, &public_key[0], 16, &sid, MTL_PRIVATE_KEY) == MTLLIB_MEMORY_ERROR);
 	mtllib_key_free(test_ctx);
 
 	return 0;
